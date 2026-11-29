@@ -138,7 +138,7 @@ internal sealed partial class TranslateAutoMessageCommandHandler
             outcome = new ProviderFailure("Translation failed.", Cause: ex);
         }
 
-        var sameText = outcome.Value is TranslationResult { TranslatedText: var translatedText }
+        var sameText = outcome is TranslationResult { TranslatedText: var translatedText }
             && translatedText == sanitizedMessage;
 
         if (sameText)

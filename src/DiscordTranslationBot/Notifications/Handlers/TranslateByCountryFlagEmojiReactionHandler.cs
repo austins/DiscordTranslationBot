@@ -111,7 +111,7 @@ internal sealed partial class TranslateByCountryFlagEmojiReactionHandler
             outcome = new ProviderFailure("Translation failed.", Cause: ex);
         }
 
-        var sameText = outcome.Value is TranslationResult { TranslatedText: var translatedText }
+        var sameText = outcome is TranslationResult { TranslatedText: var translatedText }
             && translatedText == sanitizedMessage;
 
         if (sameText)
@@ -119,12 +119,12 @@ internal sealed partial class TranslateByCountryFlagEmojiReactionHandler
             _log.FailureToDetectSourceLanguage();
         }
 
-        if (outcome.Value is UnsupportedTargetLanguage unsupported)
+#pragma warning disable CA1508 // The analyzer does not track union case patterns.
+        if (outcome is UnsupportedTargetLanguage unsupported)
         {
             _log.LanguageNotSupportedForCountry(unsupported.ProviderName, country.Name);
         }
 
-#pragma warning disable CA1508 // The analyzer does not track union case patterns.
         var (text, deletionDelay) = outcome switch
         {
             TranslationResult when sameText => (
