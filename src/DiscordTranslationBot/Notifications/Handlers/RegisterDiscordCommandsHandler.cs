@@ -9,8 +9,7 @@ using System.Text.Json;
 namespace DiscordTranslationBot.Notifications.Handlers;
 
 internal sealed partial class RegisterDiscordCommandsHandler
-    : INotificationHandler<ReadyNotification>,
-        INotificationHandler<JoinedGuildNotification>
+    : INotificationHandler<ReadyNotification>, INotificationHandler<JoinedGuildNotification>
 {
     private const int MaxGuildCommandRegistrationBatch = 10;
 
@@ -20,7 +19,7 @@ internal sealed partial class RegisterDiscordCommandsHandler
     private bool _registeredOnReady;
 
     /// <summary>
-    /// Instantiates a new instance of the <see cref="RegisterDiscordCommandsHandler" /> class.
+    /// Initializes a new instance of the <see cref="RegisterDiscordCommandsHandler" /> class.
     /// </summary>
     /// <param name="client">Discord client to use.</param>
     /// <param name="translationProviderFactory">Translation provider factory.</param>
@@ -59,6 +58,19 @@ internal sealed partial class RegisterDiscordCommandsHandler
         _registeredOnReady = true;
     }
 
+    /// <summary>
+    /// Gets message commands to register.
+    /// </summary>
+    /// <param name="discordCommandsToRegister">Discord commands to register.</param>
+    private static void GetMessageCommands(List<ApplicationCommandProperties> discordCommandsToRegister)
+    {
+        discordCommandsToRegister.Add(
+            new MessageCommandBuilder().WithName(MessageCommandConstants.TranslateAuto.CommandName).Build());
+
+        discordCommandsToRegister.Add(
+            new MessageCommandBuilder().WithName(MessageCommandConstants.TranslateTo.CommandName).Build());
+    }
+
     private async Task RegisterDiscordCommandsAsync(
         IReadOnlyCollection<IGuild> guilds,
         CancellationToken cancellationToken)
@@ -81,7 +93,7 @@ internal sealed partial class RegisterDiscordCommandsHandler
             new ParallelOptions
             {
                 MaxDegreeOfParallelism = MaxGuildCommandRegistrationBatch,
-                CancellationToken = cancellationToken
+                CancellationToken = cancellationToken,
             },
             async (guild, ct) =>
             {
@@ -102,19 +114,6 @@ internal sealed partial class RegisterDiscordCommandsHandler
     }
 
     /// <summary>
-    /// Gets message commands to register.
-    /// </summary>
-    /// <param name="discordCommandsToRegister">Discord commands to register.</param>
-    private static void GetMessageCommands(List<ApplicationCommandProperties> discordCommandsToRegister)
-    {
-        discordCommandsToRegister.Add(
-            new MessageCommandBuilder().WithName(MessageCommandConstants.TranslateAuto.CommandName).Build());
-
-        discordCommandsToRegister.Add(
-            new MessageCommandBuilder().WithName(MessageCommandConstants.TranslateTo.CommandName).Build());
-    }
-
-    /// <summary>
     /// Gets slash commands to register.
     /// </summary>
     /// <param name="discordCommandsToRegister">Discord commands to register.</param>
@@ -128,7 +127,7 @@ internal sealed partial class RegisterDiscordCommandsHandler
             .Select(l => new ApplicationCommandOptionChoiceProperties
             {
                 Name = l.Name.Truncate(SlashCommandOptionBuilder.ChoiceNameMaxLength),
-                Value = l.LangCode
+                Value = l.LangCode,
             })
             .ToList();
 

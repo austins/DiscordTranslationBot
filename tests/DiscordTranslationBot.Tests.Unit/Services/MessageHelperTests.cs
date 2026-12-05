@@ -1,4 +1,4 @@
-﻿using Discord;
+using Discord;
 using DiscordTranslationBot.Providers.Translation.Models;
 using DiscordTranslationBot.Services;
 
@@ -35,7 +35,7 @@ public sealed class MessageHelperTests
             DetectedLanguageName = detectedLanguageCode is null ? null : "English",
             TargetLanguageCode = "de",
             TargetLanguageName = "German",
-            TranslatedText = "TRANSLATED_TEXT"
+            TranslatedText = "TRANSLATED_TEXT",
         };
 
         var expected =
@@ -76,7 +76,7 @@ public sealed class MessageHelperTests
             DetectedLanguageName = "English",
             TargetLanguageCode = "de",
             TargetLanguageName = "German",
-            TranslatedText = "TRANSLATED_TEXT"
+            TranslatedText = "TRANSLATED_TEXT",
         };
 
         var expected =

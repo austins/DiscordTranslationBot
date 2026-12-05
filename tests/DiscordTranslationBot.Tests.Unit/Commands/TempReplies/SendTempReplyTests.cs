@@ -23,10 +23,10 @@ public sealed class SendTempReplyTests
             ReactionInfo = new ReactionInfo
             {
                 UserId = 1,
-                Emote = Substitute.For<IEmote>()
+                Emote = Substitute.For<IEmote>(),
             },
             SourceMessage = Substitute.For<IUserMessage>(),
-            DeletionDelay = TimeSpan.Parse(deletionDelay, CultureInfo.InvariantCulture)
+            DeletionDelay = TimeSpan.Parse(deletionDelay, CultureInfo.InvariantCulture),
         };
 
         // Act
@@ -44,7 +44,7 @@ public sealed class SendTempReplyTests
         var command = new SendTempReply
         {
             Text = "test",
-            SourceMessage = null!
+            SourceMessage = null!,
         };
 
         // Act
@@ -68,7 +68,7 @@ public sealed class SendTempReplyTests
         {
             Text = text!,
             ReactionInfo = null,
-            SourceMessage = Substitute.For<IUserMessage>()
+            SourceMessage = Substitute.For<IUserMessage>(),
         };
 
         // Act
@@ -94,10 +94,10 @@ public sealed class SendTempReplyTests
             ReactionInfo = new ReactionInfo
             {
                 UserId = 1,
-                Emote = Substitute.For<IEmote>()
+                Emote = Substitute.For<IEmote>(),
             },
             SourceMessage = Substitute.For<IUserMessage>(),
-            DeletionDelay = TimeSpan.Parse(deletionDelay, CultureInfo.InvariantCulture)
+            DeletionDelay = TimeSpan.Parse(deletionDelay, CultureInfo.InvariantCulture),
         };
 
         // Act

@@ -31,13 +31,13 @@ public sealed class LibreTranslateProviderTests : IAsyncLifetime
             new Language
             {
                 LangCode = "en",
-                Name = "English"
+                Name = "English",
             },
             new Language
             {
                 LangCode = "fr",
-                Name = "French"
-            }
+                Name = "French",
+            },
         ]);
 
         _client.GetLanguagesAsync(default).ReturnsForAnyArgs(languagesResponse);
@@ -77,7 +77,7 @@ public sealed class LibreTranslateProviderTests : IAsyncLifetime
             DetectedLanguageName = null,
             TargetLanguageCode = targetLanguage.LangCode,
             TargetLanguageName = "French",
-            TranslatedText = "translated"
+            TranslatedText = "translated",
         };
 
         var response = Substitute.For<IApiResponse<TranslateResult>>();
@@ -117,7 +117,7 @@ public sealed class LibreTranslateProviderTests : IAsyncLifetime
             DetectedLanguageName = "English",
             TargetLanguageCode = targetLanguageCode,
             TargetLanguageName = "French",
-            TranslatedText = "translated"
+            TranslatedText = "translated",
         };
 
         var response = Substitute.For<IApiResponse<TranslateResult>>();
@@ -127,7 +127,7 @@ public sealed class LibreTranslateProviderTests : IAsyncLifetime
             new TranslateResult
             {
                 DetectedLanguage = new DetectedLanguage { LanguageCode = expected.DetectedLanguageCode },
-                TranslatedText = expected.TranslatedText
+                TranslatedText = expected.TranslatedText,
             });
 
         _client
@@ -209,7 +209,7 @@ public sealed class LibreTranslateProviderTests : IAsyncLifetime
             new TranslateResult
             {
                 DetectedLanguage = new DetectedLanguage { LanguageCode = "de" },
-                TranslatedText = string.Empty
+                TranslatedText = string.Empty,
             });
 
         _client

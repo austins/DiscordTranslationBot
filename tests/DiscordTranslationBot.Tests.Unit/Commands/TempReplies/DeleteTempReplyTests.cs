@@ -1,4 +1,4 @@
-﻿using Discord;
+using Discord;
 using DiscordTranslationBot.Commands.TempReplies;
 using DiscordTranslationBot.Discord.Models;
 using DiscordTranslationBot.Extensions;
@@ -21,9 +21,9 @@ public sealed class DeleteTempReplyTests
                 ? new ReactionInfo
                 {
                     UserId = 1,
-                    Emote = Substitute.For<IEmote>()
+                    Emote = Substitute.For<IEmote>(),
                 }
-                : null
+                : null,
         };
 
         // Act
@@ -45,8 +45,8 @@ public sealed class DeleteTempReplyTests
             ReactionInfo = new ReactionInfo
             {
                 UserId = 1,
-                Emote = Substitute.For<IEmote>()
-            }
+                Emote = Substitute.For<IEmote>(),
+            },
         };
 
         // Act

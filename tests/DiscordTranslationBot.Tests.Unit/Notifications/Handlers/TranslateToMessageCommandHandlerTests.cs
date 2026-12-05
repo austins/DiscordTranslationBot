@@ -68,7 +68,7 @@ public sealed class TranslateToMessageCommandHandlerTests
         // Arrange
         var notification = new MessageCommandExecutedNotification
         {
-            Interaction = Substitute.For<IMessageCommandInteraction>()
+            Interaction = Substitute.For<IMessageCommandInteraction>(),
         };
 
         notification.Interaction.Data.Name.Returns("incorrect_message_command_name");
@@ -87,7 +87,7 @@ public sealed class TranslateToMessageCommandHandlerTests
         // Arrange
         var notification = new MessageCommandExecutedNotification
         {
-            Interaction = Substitute.For<IMessageCommandInteraction>()
+            Interaction = Substitute.For<IMessageCommandInteraction>(),
         };
 
         notification.Interaction.Data.Name.Returns(MessageCommandConstants.TranslateTo.CommandName);
@@ -114,7 +114,7 @@ public sealed class TranslateToMessageCommandHandlerTests
         // Arrange
         var notification = new MessageCommandExecutedNotification
         {
-            Interaction = Substitute.For<IMessageCommandInteraction>()
+            Interaction = Substitute.For<IMessageCommandInteraction>(),
         };
 
         notification.Interaction.Data.Name.Returns(MessageCommandConstants.TranslateTo.CommandName);
@@ -141,7 +141,7 @@ public sealed class TranslateToMessageCommandHandlerTests
         // Arrange
         var notification = new MessageCommandExecutedNotification
         {
-            Interaction = Substitute.For<IMessageCommandInteraction>()
+            Interaction = Substitute.For<IMessageCommandInteraction>(),
         };
 
         notification.Interaction.Data.Name.Returns(MessageCommandConstants.TranslateTo.CommandName);
@@ -312,7 +312,7 @@ public sealed class TranslateToMessageCommandHandlerTests
                 new TranslationOutcome(new TranslationResult
                 {
                     TargetLanguageCode = SelectedLanguageCode,
-                    TranslatedText = "text"
+                    TranslatedText = "text",
                 }));
 
         // Act
@@ -369,7 +369,7 @@ public sealed class TranslateToMessageCommandHandlerTests
                 new TranslationOutcome(new TranslationResult
                 {
                     TargetLanguageCode = SelectedLanguageCode,
-                    TranslatedText = "translated text"
+                    TranslatedText = "translated text",
                 }));
 
         const string translationReplyText = "result";

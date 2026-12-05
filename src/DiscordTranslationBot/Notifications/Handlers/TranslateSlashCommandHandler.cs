@@ -35,6 +35,7 @@ internal sealed partial class TranslateSlashCommandHandler : INotificationHandle
     /// </summary>
     /// <param name="notification">The notification.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A <see cref="ValueTask"/> representing the asynchronous operation.</returns>
     public async ValueTask Handle(SlashCommandExecutedNotification notification, CancellationToken cancellationToken)
     {
         if (notification.Interaction.Data.Name != SlashCommandConstants.Translate.CommandName)
@@ -102,7 +103,7 @@ internal sealed partial class TranslateSlashCommandHandler : INotificationHandle
             {
                 TranslationResult result => result,
                 UnsupportedTargetLanguage or ProviderFailure => null,
-                null => throw new InvalidOperationException("The translation provider returned an empty outcome.")
+                null => throw new InvalidOperationException("The translation provider returned an empty outcome."),
             };
 
             if (translationResult is null)

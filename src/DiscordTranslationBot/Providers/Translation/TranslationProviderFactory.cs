@@ -1,4 +1,4 @@
-﻿using Discord;
+using Discord;
 using DiscordTranslationBot.Providers.Translation.Models;
 using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
@@ -73,7 +73,7 @@ internal sealed partial class TranslationProviderFactory : ITranslationProviderF
                     .. PrimaryProvider
                         .SupportedLanguages
                         .Take(SlashCommandOptionBuilder.MaxChoiceCount)
-                        .Select(l => new SupportedLanguage(l.Key, l.Value))
+                        .Select(l => new SupportedLanguage(l.Key, l.Value)),
                 ];
             }
             else
@@ -85,7 +85,7 @@ internal sealed partial class TranslationProviderFactory : ITranslationProviderF
                         .SupportedLanguages
                         .Where(l => PrimaryProvider.TranslateCommandLangCodes.Contains(l.Key))
                         .Take(SlashCommandOptionBuilder.MaxChoiceCount)
-                        .Select(l => new SupportedLanguage(l.Key, l.Value))
+                        .Select(l => new SupportedLanguage(l.Key, l.Value)),
                 ];
 
                 // If there are fewer languages found than the max options and more supported languages,
@@ -144,7 +144,7 @@ internal sealed partial class TranslationProviderFactory : ITranslationProviderF
             {
                 TranslationResult => true,
                 UnsupportedTargetLanguage or ProviderFailure => false,
-                null => throw new InvalidOperationException("The translation action returned an empty outcome.")
+                null => throw new InvalidOperationException("The translation action returned an empty outcome."),
             };
 
             if (succeeded)
@@ -194,23 +194,4 @@ internal sealed partial class TranslationProviderFactory : ITranslationProviderF
         [LoggerMessage(Level = LogLevel.Error, Message = "Failed to translate text with {providerName}.")]
         public partial void TranslationFailure(Exception ex, string providerName);
     }
-}
-
-internal interface ITranslationProviderFactory
-{
-    public ITranslationProvider PrimaryProvider { get; }
-
-    public Task<bool> InitializeProvidersAsync(CancellationToken cancellationToken);
-
-    public ImmutableArray<SupportedLanguage> GetSupportedLanguagesForOptions();
-
-    /// <summary>
-    /// Iterates through available translation providers until a translation result is returned.
-    /// </summary>
-    /// <param name="action">The action to take on the current translation provider.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The first successful translation, or the final provider's outcome if none succeeds.</returns>
-    public Task<TranslationOutcome> TranslateAsync(
-        Func<ITranslationProvider, CancellationToken, Task<TranslationOutcome>> action,
-        CancellationToken cancellationToken);
 }

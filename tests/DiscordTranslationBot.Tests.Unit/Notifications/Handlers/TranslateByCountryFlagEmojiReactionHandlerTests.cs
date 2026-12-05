@@ -1,4 +1,4 @@
-﻿using Discord;
+using Discord;
 using DiscordTranslationBot.Commands.TempReplies;
 using DiscordTranslationBot.Countries;
 using DiscordTranslationBot.Discord.Models;
@@ -74,8 +74,8 @@ public sealed class TranslateByCountryFlagEmojiReactionHandlerTests
             ReactionInfo = new ReactionInfo
             {
                 UserId = 1UL,
-                Emote = new global::Discord.Emoji(Emoji.FlagUnitedStates.ToString())
-            }
+                Emote = new global::Discord.Emoji(Emoji.FlagUnitedStates.ToString()),
+            },
         };
 
         _rateLimiter = Substitute.For<ITranslationRateLimiter>();
@@ -102,8 +102,8 @@ public sealed class TranslateByCountryFlagEmojiReactionHandlerTests
             {
                 UserId = 1UL,
                 Emote = _notification.ReactionInfo.Emote,
-                IsBot = true
-            }
+                IsBot = true,
+            },
         };
 
         // Act
@@ -149,8 +149,8 @@ public sealed class TranslateByCountryFlagEmojiReactionHandlerTests
             ReactionInfo = new ReactionInfo
             {
                 UserId = 1UL,
-                Emote = new global::Discord.Emoji(Emoji.Airplane.Name)
-            }
+                Emote = new global::Discord.Emoji(Emoji.Airplane.Name),
+            },
         };
 
         // Act
@@ -194,7 +194,7 @@ public sealed class TranslateByCountryFlagEmojiReactionHandlerTests
                 {
                     DetectedLanguageCode = "en",
                     TargetLanguageCode = "fr",
-                    TranslatedText = "translated_text"
+                    TranslatedText = "translated_text",
                 }));
 
         // Act
@@ -302,7 +302,7 @@ public sealed class TranslateByCountryFlagEmojiReactionHandlerTests
                 {
                     DetectedLanguageCode = "en",
                     TargetLanguageCode = "fr",
-                    TranslatedText = ExpectedSanitizedMessage
+                    TranslatedText = ExpectedSanitizedMessage,
                 }));
 
         // Act

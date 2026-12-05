@@ -28,7 +28,7 @@ public sealed class RedirectLogMessageToLoggerHandlerTests
         // Arrange
         var notification = new LogNotification
         {
-            LogMessage = new LogMessage(severity, "source1", "message1", new InvalidOperationException("test"))
+            LogMessage = new LogMessage(severity, "source1", "message1", new InvalidOperationException("test")),
         };
 
         // Act
@@ -47,7 +47,7 @@ public sealed class RedirectLogMessageToLoggerHandlerTests
         // Arrange
         var notification = new LogNotification
         {
-            LogMessage = new LogMessage(LogSeverity.Error, "source1", "message1", new GatewayReconnectException("test"))
+            LogMessage = new LogMessage(LogSeverity.Error, "source1", "message1", new GatewayReconnectException("test")),
         };
 
         const LogLevel expectedLevel = LogLevel.Information;

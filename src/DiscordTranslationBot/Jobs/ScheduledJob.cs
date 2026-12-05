@@ -1,4 +1,4 @@
-﻿namespace DiscordTranslationBot.Jobs;
+namespace DiscordTranslationBot.Jobs;
 
 internal sealed class ScheduledJob
 {

@@ -1,4 +1,4 @@
-﻿using Discord;
+using Discord;
 using DiscordTranslationBot.Discord.Models;
 using DiscordTranslationBot.Extensions;
 using DiscordTranslationBot.Notifications.Events;
@@ -19,8 +19,8 @@ public sealed class ReactionAddedNotificationTests
             ReactionInfo = new ReactionInfo
             {
                 UserId = 1UL,
-                Emote = new global::Discord.Emoji(Emoji.FlagUnitedStates.ToString())
-            }
+                Emote = new global::Discord.Emoji(Emoji.FlagUnitedStates.ToString()),
+            },
         };
 
         // Act
@@ -39,7 +39,7 @@ public sealed class ReactionAddedNotificationTests
         {
             Message = null!,
             Channel = null!,
-            ReactionInfo = null!
+            ReactionInfo = null!,
         };
 
         // Act

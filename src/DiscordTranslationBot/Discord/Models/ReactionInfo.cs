@@ -33,7 +33,7 @@ internal sealed class ReactionInfo
         {
             UserId = socketReaction.UserId,
             Emote = socketReaction.Emote,
-            IsBot = socketReaction.User is { IsSpecified: true, Value.IsBot: true }
+            IsBot = socketReaction.User is { IsSpecified: true, Value.IsBot: true },
         };
     }
 }

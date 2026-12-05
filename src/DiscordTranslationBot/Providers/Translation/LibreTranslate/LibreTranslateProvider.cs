@@ -73,7 +73,7 @@ internal sealed class LibreTranslateProvider : TranslationProviderBase
         var result = new TranslationResult
         {
             TargetLanguageCode = targetLanguage.LangCode,
-            TargetLanguageName = targetLanguage.Name
+            TargetLanguageName = targetLanguage.Name,
         };
 
         var response = await _client.TranslateAsync(
@@ -81,7 +81,7 @@ internal sealed class LibreTranslateProvider : TranslationProviderBase
             {
                 Text = text,
                 SourceLangCode = sourceLangCode ?? "auto",
-                TargetLangCode = targetLanguage.LangCode
+                TargetLangCode = targetLanguage.LangCode,
             },
             cancellationToken);
 

@@ -57,7 +57,7 @@ internal sealed class AzureTranslatorProvider : TranslationProviderBase
         "el",
         "it",
         "tr",
-        "kk"
+        "kk",
     }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
     /// <inheritdoc cref="TranslationProviderBase.InitializeSupportedLanguagesAsync" />
@@ -113,7 +113,7 @@ internal sealed class AzureTranslatorProvider : TranslationProviderBase
         var result = new TranslationResult
         {
             TargetLanguageCode = targetLanguage.LangCode,
-            TargetLanguageName = targetLanguage.Name
+            TargetLanguageName = targetLanguage.Name,
         };
 
         var response = await _client.TranslateAsync(

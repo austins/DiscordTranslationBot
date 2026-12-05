@@ -1,4 +1,4 @@
-﻿using Discord;
+using Discord;
 using DiscordTranslationBot.Commands.TempReplies;
 using DiscordTranslationBot.Discord.Models;
 using DiscordTranslationBot.Jobs;
@@ -32,10 +32,10 @@ public sealed class SendTempReplyHandlerTests
                 ? new ReactionInfo
                 {
                     UserId = 1,
-                    Emote = Substitute.For<IEmote>()
+                    Emote = Substitute.For<IEmote>(),
                 }
                 : null,
-            SourceMessage = Substitute.For<IUserMessage>()
+            SourceMessage = Substitute.For<IUserMessage>(),
         };
 
         const ulong sourceMessageId = 100UL;
@@ -82,7 +82,7 @@ public sealed class SendTempReplyHandlerTests
         {
             Text = "test",
             ReactionInfo = null,
-            SourceMessage = Substitute.For<IUserMessage>()
+            SourceMessage = Substitute.For<IUserMessage>(),
         };
 
         const ulong sourceMessageId = 100UL;

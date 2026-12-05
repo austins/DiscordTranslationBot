@@ -1,4 +1,4 @@
-﻿using Discord;
+using Discord;
 using DiscordTranslationBot.Constants;
 using DiscordTranslationBot.Notifications.Events;
 using DiscordTranslationBot.Providers.Translation;
@@ -47,6 +47,7 @@ internal sealed partial class TranslateAutoMessageCommandHandler
     /// </summary>
     /// <param name="notification">The notification.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A <see cref="ValueTask"/> representing the asynchronous operation.</returns>
     public async ValueTask Handle(MessageCommandExecutedNotification notification, CancellationToken cancellationToken)
     {
         if (notification.Interaction.Data.Name != MessageCommandConstants.TranslateAuto.CommandName)
@@ -157,7 +158,7 @@ internal sealed partial class TranslateAutoMessageCommandHandler
             UnsupportedTargetLanguage =>
                 $"{NeoSmart.Unicode.Emoji.NoEntry} Your locale {userLocale} isn't supported for translation via this action.",
             ProviderFailure => $"{NeoSmart.Unicode.Emoji.Warning} Failed to translate text. Please try again.",
-            null => throw new InvalidOperationException("The translation factory returned an empty outcome.")
+            null => throw new InvalidOperationException("The translation factory returned an empty outcome."),
         };
 #pragma warning restore CA1508
 

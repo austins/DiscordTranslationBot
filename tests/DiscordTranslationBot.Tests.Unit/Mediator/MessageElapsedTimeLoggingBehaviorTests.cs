@@ -1,4 +1,4 @@
-﻿using Discord;
+using Discord;
 using DiscordTranslationBot.Mediator;
 using DiscordTranslationBot.Notifications.Events;
 using IMessage = Mediator.IMessage;

@@ -1,4 +1,4 @@
-﻿using Discord;
+using Discord;
 using DiscordTranslationBot.Constants;
 using DiscordTranslationBot.Notifications.Events;
 using DiscordTranslationBot.Notifications.Handlers;
@@ -107,7 +107,7 @@ public sealed class TranslateSlashCommandHandlerTests
             new Dictionary<string, string>
             {
                 { targetLanguage.LangCode, targetLanguage.Name },
-                { sourceLanguage.LangCode, sourceLanguage.Name }
+                { sourceLanguage.LangCode, sourceLanguage.Name },
             }.ToFrozenDictionary());
 
         _translationProvider
@@ -119,7 +119,7 @@ public sealed class TranslateSlashCommandHandlerTests
                     DetectedLanguageName = null,
                     TargetLanguageCode = targetLanguage.LangCode,
                     TargetLanguageName = targetLanguage.Name,
-                    TranslatedText = "translated text"
+                    TranslatedText = "translated text",
                 }));
 
         var notification = new SlashCommandExecutedNotification { Interaction = interaction };
@@ -235,7 +235,7 @@ public sealed class TranslateSlashCommandHandlerTests
             new Dictionary<string, string>
             {
                 { targetLanguage.LangCode, targetLanguage.Name },
-                { sourceLanguage.LangCode, sourceLanguage.Name }
+                { sourceLanguage.LangCode, sourceLanguage.Name },
             }.ToFrozenDictionary());
 
         _translationProvider
@@ -247,7 +247,7 @@ public sealed class TranslateSlashCommandHandlerTests
                     DetectedLanguageName = null,
                     TargetLanguageCode = targetLanguage.LangCode,
                     TargetLanguageName = targetLanguage.Name,
-                    TranslatedText = text
+                    TranslatedText = text,
                 }));
 
         var notification = new SlashCommandExecutedNotification { Interaction = interaction };
@@ -306,7 +306,7 @@ public sealed class TranslateSlashCommandHandlerTests
             new Dictionary<string, string>
             {
                 { targetLanguage.LangCode, targetLanguage.Name },
-                { sourceLanguage.LangCode, sourceLanguage.Name }
+                { sourceLanguage.LangCode, sourceLanguage.Name },
             }.ToFrozenDictionary());
 
         _translationProvider

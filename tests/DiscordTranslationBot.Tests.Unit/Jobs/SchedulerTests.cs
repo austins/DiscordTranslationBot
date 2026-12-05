@@ -1,4 +1,4 @@
-﻿using DiscordTranslationBot.Jobs;
+using DiscordTranslationBot.Jobs;
 using Mediator;
 
 namespace DiscordTranslationBot.Tests.Unit.Jobs;

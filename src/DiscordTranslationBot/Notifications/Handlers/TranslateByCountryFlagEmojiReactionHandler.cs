@@ -1,4 +1,4 @@
-﻿using Discord;
+using Discord;
 using DiscordTranslationBot.Commands.TempReplies;
 using DiscordTranslationBot.Countries;
 using DiscordTranslationBot.Notifications.Events;
@@ -55,6 +55,7 @@ internal sealed partial class TranslateByCountryFlagEmojiReactionHandler
     /// </summary>
     /// <param name="notification">The notification.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>A <see cref="ValueTask"/> representing the asynchronous operation.</returns>
     public async ValueTask Handle(ReactionAddedNotification notification, CancellationToken cancellationToken)
     {
         if (notification.ReactionInfo.IsBot)
@@ -142,7 +143,7 @@ internal sealed partial class TranslateByCountryFlagEmojiReactionHandler
             ProviderFailure => (
                 $"{NeoSmart.Unicode.Emoji.Warning} Failed to translate text. Please try again.",
                 FailureReplyDeletionDelay),
-            null => throw new InvalidOperationException("The translation factory returned an empty outcome.")
+            null => throw new InvalidOperationException("The translation factory returned an empty outcome."),
         };
 #pragma warning restore CA1508
 
@@ -153,7 +154,7 @@ internal sealed partial class TranslateByCountryFlagEmojiReactionHandler
                 Text = text,
                 ReactionInfo = notification.ReactionInfo,
                 SourceMessage = notification.Message,
-                DeletionDelay = deletionDelay
+                DeletionDelay = deletionDelay,
             },
             cancellationToken);
     }

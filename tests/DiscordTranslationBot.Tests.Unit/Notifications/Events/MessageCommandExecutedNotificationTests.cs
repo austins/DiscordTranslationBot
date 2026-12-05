@@ -1,4 +1,4 @@
-﻿using Discord;
+using Discord;
 using DiscordTranslationBot.Extensions;
 using DiscordTranslationBot.Notifications.Events;
 
@@ -12,7 +12,7 @@ public sealed class MessageCommandExecutedNotificationTests
         // Arrange
         var notification = new MessageCommandExecutedNotification
         {
-            Interaction = Substitute.For<IMessageCommandInteraction>()
+            Interaction = Substitute.For<IMessageCommandInteraction>(),
         };
 
         // Act

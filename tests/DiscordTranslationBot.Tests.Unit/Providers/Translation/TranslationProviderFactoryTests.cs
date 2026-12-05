@@ -1,4 +1,4 @@
-﻿using Discord;
+using Discord;
 using DiscordTranslationBot.Providers.Translation;
 using DiscordTranslationBot.Providers.Translation.Models;
 using System.Collections.Frozen;
@@ -117,7 +117,7 @@ public sealed class TranslationProviderFactoryTests
             { "c", "Charlie" },
             { "d", "Delta" },
             { "a", "Alpha" },
-            { "b", "Beta" }
+            { "b", "Beta" },
         }.ToFrozenDictionary();
 
         FrozenSet<string> translateCommandLangCodes;
@@ -133,7 +133,7 @@ public sealed class TranslationProviderFactoryTests
                 .. supportedLanguages
                     .Take(SlashCommandOptionBuilder.MaxChoiceCount)
                     .Select(lc => new SupportedLanguage(lc.Key, lc.Value))
-                    .OrderBy(l => l.Name, StringComparer.Ordinal)
+                    .OrderBy(l => l.Name, StringComparer.Ordinal),
             ];
         }
         else if (fillRemaining)
@@ -147,7 +147,7 @@ public sealed class TranslationProviderFactoryTests
                 new SupportedLanguage("a", "Alpha"),
                 new SupportedLanguage("b", "Beta"),
                 new SupportedLanguage("c", "Charlie"),
-                new SupportedLanguage("d", "Delta")
+                new SupportedLanguage("d", "Delta"),
             ];
         }
         else
@@ -156,7 +156,7 @@ public sealed class TranslationProviderFactoryTests
             translateCommandLangCodes = new HashSet<string>
             {
                 "a",
-                "b"
+                "b",
             }.ToFrozenSet();
 
             _primaryProvider.TranslateCommandLangCodes.Returns(translateCommandLangCodes);
@@ -166,7 +166,7 @@ public sealed class TranslationProviderFactoryTests
                 new SupportedLanguage("a", "Alpha"),
                 new SupportedLanguage("b", "Beta"),
                 new SupportedLanguage("c", "Charlie"),
-                new SupportedLanguage("d", "Delta")
+                new SupportedLanguage("d", "Delta"),
             ];
         }
 

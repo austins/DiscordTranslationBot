@@ -54,7 +54,7 @@ public sealed class NotificationPublisherTests
 
         var notification = new LogNotification
         {
-            LogMessage = new LogMessage(LogSeverity.Info, "source1", "message1", new InvalidOperationException("test"))
+            LogMessage = new LogMessage(LogSeverity.Info, "source1", "message1", new InvalidOperationException("test")),
         };
 
         // Act + Assert

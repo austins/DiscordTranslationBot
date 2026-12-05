@@ -166,7 +166,7 @@ internal sealed partial class TranslateToMessageCommandHandler
             {
                 TranslationResult result => result,
                 UnsupportedTargetLanguage or ProviderFailure => null,
-                null => throw new InvalidOperationException("The translation provider returned an empty outcome.")
+                null => throw new InvalidOperationException("The translation provider returned an empty outcome."),
             };
 
             if (translationResult is null)

@@ -44,6 +44,7 @@ internal sealed class Worker : IHostedService
     /// Runs when app is started.
     /// </summary>
     /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation.</returns>
     public async Task StartAsync(CancellationToken cancellationToken)
     {
         // Initialize the translator providers.
@@ -67,6 +68,7 @@ internal sealed class Worker : IHostedService
     /// Stops the app gracefully.
     /// </summary>
     /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation.</returns>
     public Task StopAsync(CancellationToken cancellationToken)
     {
         return _client.LogoutAsync();

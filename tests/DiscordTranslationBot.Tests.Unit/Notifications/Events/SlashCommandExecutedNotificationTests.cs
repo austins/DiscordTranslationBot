@@ -1,4 +1,4 @@
-﻿using Discord;
+using Discord;
 using DiscordTranslationBot.Extensions;
 using DiscordTranslationBot.Notifications.Events;
 
@@ -12,7 +12,7 @@ public sealed class SlashCommandExecutedNotificationTests
         // Arrange
         var notification = new SlashCommandExecutedNotification
         {
-            Interaction = Substitute.For<ISlashCommandInteraction>()
+            Interaction = Substitute.For<ISlashCommandInteraction>(),
         };
 
         // Act

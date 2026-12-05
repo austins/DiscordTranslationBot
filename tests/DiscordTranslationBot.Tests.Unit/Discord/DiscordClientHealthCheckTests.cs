@@ -1,4 +1,4 @@
-﻿using Discord;
+using Discord;
 using Discord.WebSocket;
 using DiscordTranslationBot.Discord;
 using Microsoft.Extensions.Diagnostics.HealthChecks;

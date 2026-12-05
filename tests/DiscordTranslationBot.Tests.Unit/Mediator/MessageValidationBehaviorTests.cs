@@ -31,7 +31,7 @@ public sealed class MessageValidationBehaviorTests
         var message = new MessageFake
         {
             Name = "Test",
-            Value = 1
+            Value = 1,
         };
 
         // Act & Assert
@@ -51,7 +51,7 @@ public sealed class MessageValidationBehaviorTests
         var message = new MessageFake
         {
             Name = null,
-            Value = 0
+            Value = 0,
         };
 
         // Act & Assert

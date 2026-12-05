@@ -32,9 +32,9 @@ public sealed class DeleteTempReplyHandlerTests
                 ? new ReactionInfo
                 {
                     UserId = 1,
-                    Emote = Substitute.For<IEmote>()
+                    Emote = Substitute.For<IEmote>(),
                 }
-                : null
+                : null,
         };
 
         const ulong replyId = 5UL;
@@ -101,8 +101,8 @@ public sealed class DeleteTempReplyHandlerTests
             ReactionInfo = new ReactionInfo
             {
                 UserId = 1,
-                Emote = Substitute.For<IEmote>()
-            }
+                Emote = Substitute.For<IEmote>(),
+            },
         };
 
         const ulong replyId = 5UL;
@@ -144,7 +144,7 @@ public sealed class DeleteTempReplyHandlerTests
         {
             Reply = Substitute.For<IUserMessage>(),
             SourceMessageId = 1UL,
-            ReactionInfo = null
+            ReactionInfo = null,
         };
 
         const ulong replyId = 5UL;
@@ -190,8 +190,8 @@ public sealed class DeleteTempReplyHandlerTests
             ReactionInfo = new ReactionInfo
             {
                 UserId = 1,
-                Emote = Substitute.For<IEmote>()
-            }
+                Emote = Substitute.For<IEmote>(),
+            },
         };
 
         const ulong replyId = 5UL;

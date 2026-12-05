@@ -62,6 +62,7 @@ internal sealed partial class SendTempReplyHandler : ICommandHandler<SendTempRep
     /// </summary>
     /// <param name="command">The command.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A <see cref="ValueTask{Unit}" /> representing the asynchronous operation.</returns>
     public async ValueTask<Unit> Handle(SendTempReply command, CancellationToken cancellationToken)
     {
         IUserMessage reply;
@@ -87,7 +88,7 @@ internal sealed partial class SendTempReplyHandler : ICommandHandler<SendTempRep
             {
                 Reply = reply,
                 SourceMessageId = command.SourceMessage.Id,
-                ReactionInfo = command.ReactionInfo
+                ReactionInfo = command.ReactionInfo,
             },
             command.DeletionDelay,
             cancellationToken);

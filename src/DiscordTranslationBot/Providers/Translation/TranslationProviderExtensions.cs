@@ -22,8 +22,8 @@ internal static class TranslationProviderExtensions
                 TypeInfoResolver = new DefaultJsonTypeInfoResolver(),
 
                 // Ensure that all unicode characters are serialized correctly.
-                Encoder = JavaScriptEncoder.Create(UnicodeRanges.All)
-            })
+                Encoder = JavaScriptEncoder.Create(UnicodeRanges.All),
+            }),
     };
 
     /// <summary>

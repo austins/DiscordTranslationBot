@@ -1,4 +1,4 @@
-﻿using DiscordTranslationBot.Extensions;
+using DiscordTranslationBot.Extensions;
 using DiscordTranslationBot.Notifications.Events;
 using System.Diagnostics;
 

@@ -1,4 +1,4 @@
-﻿using Discord;
+using Discord;
 using Discord.WebSocket;
 using DiscordTranslationBot.Notifications.Events;
 
@@ -25,6 +25,7 @@ internal sealed partial class RedirectLogMessageToLoggerHandler : INotificationH
     /// </summary>
     /// <param name="notification">The notification.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>A <see cref="ValueTask" /> representing the asynchronous operation.</returns>
     public ValueTask Handle(LogNotification notification, CancellationToken cancellationToken)
     {
         // Map the Discord log message severities to the logger log levels accordingly.
@@ -39,8 +40,8 @@ internal sealed partial class RedirectLogMessageToLoggerHandler : INotificationH
                 LogSeverity.Warning => LogLevel.Warning,
                 LogSeverity.Error => LogLevel.Error,
                 LogSeverity.Critical => LogLevel.Critical,
-                _ => LogLevel.Trace
-            }
+                _ => LogLevel.Trace,
+            },
         };
 
         LogDiscordMessage(

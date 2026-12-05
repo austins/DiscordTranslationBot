@@ -33,8 +33,8 @@ public sealed class AzureTranslatorProviderTests : IAsyncLifetime
                 LangCodes = new Dictionary<string, Language>
                 {
                     { "en", new Language { Name = "English" } },
-                    { "fr", new Language { Name = "French" } }
-                }
+                    { "fr", new Language { Name = "French" } },
+                },
             });
 
         _client.GetLanguagesAsync(default).ReturnsForAnyArgs(languagesResponse);
@@ -74,7 +74,7 @@ public sealed class AzureTranslatorProviderTests : IAsyncLifetime
             DetectedLanguageName = null,
             TargetLanguageCode = "fr",
             TargetLanguageName = "French",
-            TranslatedText = "translated"
+            TranslatedText = "translated",
         };
 
         var response = Substitute.For<IApiResponse<IList<TranslateResult>>>();
@@ -114,7 +114,7 @@ public sealed class AzureTranslatorProviderTests : IAsyncLifetime
             DetectedLanguageName = "English",
             TargetLanguageCode = "fr",
             TargetLanguageName = "French",
-            TranslatedText = "translated"
+            TranslatedText = "translated",
         };
 
         var response = Substitute.For<IApiResponse<IList<TranslateResult>>>();
@@ -125,8 +125,8 @@ public sealed class AzureTranslatorProviderTests : IAsyncLifetime
             new TranslateResult
             {
                 DetectedLanguage = new DetectedLanguage { LanguageCode = expected.DetectedLanguageCode },
-                Translations = [new TranslationData { Text = expected.TranslatedText }]
-            }
+                Translations = [new TranslationData { Text = expected.TranslatedText }],
+            },
         ]);
 
         _client
@@ -222,8 +222,8 @@ public sealed class AzureTranslatorProviderTests : IAsyncLifetime
             new TranslateResult
             {
                 DetectedLanguage = new DetectedLanguage { LanguageCode = "en" },
-                Translations = []
-            }
+                Translations = [],
+            },
         ]);
 
         _client.TranslateAsync(default!, default!, TestContext.Current.CancellationToken).ReturnsForAnyArgs(response);

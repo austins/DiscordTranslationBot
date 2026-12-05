@@ -18,9 +18,9 @@ public sealed class TranslationProvidersOptionsTests
                 Enabled = true,
                 ApiUrl = new Uri("http://localhost", UriKind.Absolute),
                 Region = "westus",
-                SecretKey = "secret"
+                SecretKey = "secret",
             },
-            LibreTranslate = new LibreTranslateOptions { Enabled = false }
+            LibreTranslate = new LibreTranslateOptions { Enabled = false },
         };
 
         // Act
@@ -45,13 +45,13 @@ public sealed class TranslationProvidersOptionsTests
                 Enabled = true,
                 ApiUrl = null,
                 Region = stringValue,
-                SecretKey = stringValue
+                SecretKey = stringValue,
             },
             LibreTranslate = new LibreTranslateOptions
             {
                 Enabled = true,
-                ApiUrl = null
-            }
+                ApiUrl = null,
+            },
         };
 
         // Act

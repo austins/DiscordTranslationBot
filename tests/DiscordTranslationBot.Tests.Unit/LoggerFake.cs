@@ -1,4 +1,4 @@
-﻿namespace DiscordTranslationBot.Tests.Unit;
+namespace DiscordTranslationBot.Tests.Unit;
 
 internal class LoggerFake : ILogger
 {
@@ -31,7 +31,7 @@ internal class LoggerFake : ILogger
             LogLevel = logLevel,
             EventId = eventId,
             Exception = exception,
-            Message = formatter(state, exception)
+            Message = formatter(state, exception),
         };
 
         _entries.Add(logEntry);

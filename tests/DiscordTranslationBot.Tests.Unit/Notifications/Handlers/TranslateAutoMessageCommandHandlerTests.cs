@@ -1,4 +1,4 @@
-﻿using Discord;
+using Discord;
 using DiscordTranslationBot.Constants;
 using DiscordTranslationBot.Notifications.Events;
 using DiscordTranslationBot.Notifications.Handlers;
@@ -104,7 +104,7 @@ public sealed class TranslateAutoMessageCommandHandlerTests
             DetectedLanguageName = "French",
             TargetLanguageCode = supportedLanguage.LangCode,
             TargetLanguageName = supportedLanguage.Name,
-            TranslatedText = "translated text"
+            TranslatedText = "translated text",
         };
 
         _translationProviderFactory
@@ -261,7 +261,7 @@ public sealed class TranslateAutoMessageCommandHandlerTests
                     DetectedLanguageName = "French",
                     TargetLanguageCode = supportedLanguage.LangCode,
                     TargetLanguageName = supportedLanguage.Name,
-                    TranslatedText = text
+                    TranslatedText = text,
                 }));
 
         // Act

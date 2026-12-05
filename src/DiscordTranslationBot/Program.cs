@@ -48,7 +48,7 @@ builder
                                  | GatewayIntents.GuildMessageReactions
                                  | GatewayIntents.MessageContent,
                 MessageCacheSize = 100,
-                UseInteractionSnowflakeDate = false
+                UseInteractionSnowflakeDate = false,
             }))
     .AddSingleton<DiscordEventListener>()
     .AddSingleton<IMessageHelper, MessageHelper>()

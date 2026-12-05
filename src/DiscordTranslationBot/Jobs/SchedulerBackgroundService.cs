@@ -1,4 +1,4 @@
-﻿using DiscordTranslationBot.Telemetry;
+using DiscordTranslationBot.Telemetry;
 using System.Diagnostics;
 
 namespace DiscordTranslationBot.Jobs;
@@ -57,7 +57,7 @@ internal sealed partial class SchedulerBackgroundService : BackgroundService
                         using var traceLogScope = _logger.BeginScope(
                             new Dictionary<string, object>
                             {
-                                [$"{TelemetryConstants.TraceStatePrefix}jobId"] = job.Id
+                                [$"{TelemetryConstants.TraceStatePrefix}jobId"] = job.Id,
                             });
 
                         try

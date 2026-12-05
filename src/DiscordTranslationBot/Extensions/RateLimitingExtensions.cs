@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace DiscordTranslationBot.Extensions;
 
@@ -6,10 +6,11 @@ internal static class RateLimitingExtensions
 {
     public const string HealthCheckRateLimiterPolicyName = "HealthCheckRateLimiter";
 
-    public static IServiceCollection AddRateLimiting(this IServiceCollection services)
+    extension(IServiceCollection services)
     {
-        return services.AddRateLimiter(
-            o =>
+        public IServiceCollection AddRateLimiting()
+        {
+            return services.AddRateLimiter(o =>
             {
                 o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
@@ -23,5 +24,6 @@ internal static class RateLimitingExtensions
                         l.QueueLimit = l.TokensPerPeriod / 2;
                     });
             });
+        }
     }
 }

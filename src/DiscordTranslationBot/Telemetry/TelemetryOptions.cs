@@ -1,4 +1,4 @@
-﻿namespace DiscordTranslationBot.Telemetry;
+namespace DiscordTranslationBot.Telemetry;
 
 internal sealed class TelemetryOptions
 {

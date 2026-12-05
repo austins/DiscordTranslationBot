@@ -1,4 +1,4 @@
-﻿using DiscordTranslationBot.Countries;
+using DiscordTranslationBot.Countries;
 
 namespace DiscordTranslationBot.Tests.Unit.Countries;
 

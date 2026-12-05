@@ -46,6 +46,7 @@ internal sealed partial class DiscordEventListener
     /// Hooks up the events to be published to Mediator handlers.
     /// </summary>
     /// <param name="cancellationToken">Cancellation token to use.</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation.</returns>
     public Task InitializeEventsAsync(CancellationToken cancellationToken)
     {
         _client.Ready += () => PublishInBackgroundAsync(new ReadyNotification(), cancellationToken);
@@ -81,13 +82,64 @@ internal sealed partial class DiscordEventListener
                         // We can't use the Cacheable types directly as they cannot be constructed directly/tested.
                         Message = await message.GetOrDownloadAsync(),
                         Channel = await channel.GetOrDownloadAsync(),
-                        ReactionInfo = ReactionInfo.FromSocketReaction(reaction)
+                        ReactionInfo = ReactionInfo.FromSocketReaction(reaction),
                     },
                     cancellationToken);
 
         _log.EventsInitialized();
 
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Builds a state with contextual information about a notification initiated by an event for a logger scope.
+    /// </summary>
+    /// <param name="notification">The notification.</param>
+    /// <returns>State for a logger scope.</returns>
+    private static Dictionary<string, object> BuildTraceState(INotification notification)
+    {
+        var traceState = new Dictionary<string, object>();
+        const string guildIdKey = "guildId";
+        const string channelIdKey = "channelId";
+        const string userIdKey = "userId";
+
+        var props = NotificationPropertyCache.GetOrAdd(
+            notification.GetType(),
+            type => type.GetProperties(BindingFlags.Public | BindingFlags.Instance));
+
+        foreach (var prop in props)
+        {
+            if (prop.GetValue(notification) is { } value)
+            {
+                switch (value)
+                {
+                    case IDiscordInteraction interaction:
+                        TryAddStateIfNotNull(guildIdKey, interaction.GuildId);
+                        TryAddStateIfNotNull(channelIdKey, interaction.ChannelId);
+                        TryAddStateIfNotNull(userIdKey, interaction.User.Id);
+                        break;
+                    case IChannel channel:
+                        TryAddStateIfNotNull(guildIdKey, (channel as IGuildChannel)?.GuildId);
+                        TryAddStateIfNotNull(channelIdKey, channel.Id);
+                        break;
+                    case ReactionInfo reaction:
+                        TryAddStateIfNotNull(userIdKey, reaction.UserId);
+                        break;
+                    default:
+                        break;
+                }
+            }
+        }
+
+        return traceState;
+
+        void TryAddStateIfNotNull(string name, object? value)
+        {
+            if (value is not null)
+            {
+                traceState.TryAdd($"{TelemetryConstants.TraceStatePrefix}{name}", value);
+            }
+        }
     }
 
     /// <summary>
@@ -156,57 +208,6 @@ internal sealed partial class DiscordEventListener
     private Task PublishInBackgroundAsync(INotification notification, CancellationToken cancellationToken)
     {
         return PublishInBackgroundAsync(() => ValueTask.FromResult(notification), cancellationToken);
-    }
-
-    /// <summary>
-    /// Builds a state with contextual information about a notification initiated by an event for a logger scope.
-    /// </summary>
-    /// <param name="notification">The notification.</param>
-    /// <returns>State for a logger scope.</returns>
-    private static Dictionary<string, object> BuildTraceState(INotification notification)
-    {
-        var traceState = new Dictionary<string, object>();
-        const string guildIdKey = "guildId";
-        const string channelIdKey = "channelId";
-        const string userIdKey = "userId";
-
-        var props = NotificationPropertyCache.GetOrAdd(
-            notification.GetType(),
-            type => type.GetProperties(BindingFlags.Public | BindingFlags.Instance));
-
-        foreach (var prop in props)
-        {
-            if (prop.GetValue(notification) is { } value)
-            {
-                switch (value)
-                {
-                    case IDiscordInteraction interaction:
-                        TryAddStateIfNotNull(guildIdKey, interaction.GuildId);
-                        TryAddStateIfNotNull(channelIdKey, interaction.ChannelId);
-                        TryAddStateIfNotNull(userIdKey, interaction.User.Id);
-                        break;
-                    case IChannel channel:
-                        TryAddStateIfNotNull(guildIdKey, (channel as IGuildChannel)?.GuildId);
-                        TryAddStateIfNotNull(channelIdKey, channel.Id);
-                        break;
-                    case ReactionInfo reaction:
-                        TryAddStateIfNotNull(userIdKey, reaction.UserId);
-                        break;
-                    default:
-                        break;
-                }
-            }
-        }
-
-        return traceState;
-
-        void TryAddStateIfNotNull(string name, object? value)
-        {
-            if (value is not null)
-            {
-                traceState.TryAdd($"{TelemetryConstants.TraceStatePrefix}{name}", value);
-            }
-        }
     }
 
     /// <summary>
