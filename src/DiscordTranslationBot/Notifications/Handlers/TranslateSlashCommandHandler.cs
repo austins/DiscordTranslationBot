@@ -35,7 +35,7 @@ internal sealed partial class TranslateSlashCommandHandler : INotificationHandle
     /// </summary>
     /// <param name="notification">The notification.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>A <see cref="ValueTask"/> representing the asynchronous operation.</returns>
+    /// <returns>A <see cref="ValueTask" /> representing the asynchronous operation.</returns>
     public async ValueTask Handle(SlashCommandExecutedNotification notification, CancellationToken cancellationToken)
     {
         if (notification.Interaction.Data.Name != SlashCommandConstants.Translate.CommandName)
@@ -143,9 +143,14 @@ internal sealed partial class TranslateSlashCommandHandler : INotificationHandle
             await SendFailureAsync();
         }
 
-        Task SendFailureAsync() => notification.Interaction.FollowupAsync(
-            $"{NeoSmart.Unicode.Emoji.Warning} Failed to translate text. Please try again.",
-            options: new RequestOptions { CancelToken = cancellationToken });
+        return;
+
+        Task SendFailureAsync()
+        {
+            return notification.Interaction.FollowupAsync(
+                $"{NeoSmart.Unicode.Emoji.Warning} Failed to translate text. Please try again.",
+                options: new RequestOptions { CancelToken = cancellationToken });
+        }
     }
 
     private sealed partial class Log(ILogger logger)

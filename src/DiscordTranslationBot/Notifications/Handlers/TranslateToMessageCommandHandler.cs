@@ -156,10 +156,7 @@ internal sealed partial class TranslateToMessageCommandHandler
                 selectedLangCode,
                 translationProvider.SupportedLanguages[selectedLangCode]);
 
-            var outcome = await translationProvider.TranslateAsync(
-                targetLanguage,
-                sanitizedText,
-                cancellationToken);
+            var outcome = await translationProvider.TranslateAsync(targetLanguage, sanitizedText, cancellationToken);
 
 #pragma warning disable CA1508 // The analyzer does not track union case patterns.
             var translationResult = outcome switch
@@ -230,10 +227,15 @@ internal sealed partial class TranslateToMessageCommandHandler
             await SendFailureAsync();
         }
 
-        Task SendFailureAsync() => notification.Interaction.FollowupAsync(
-            $"{NeoSmart.Unicode.Emoji.Warning} Failed to translate text. Please try again.",
-            ephemeral: true,
-            options: new RequestOptions { CancelToken = cancellationToken });
+        return;
+
+        Task SendFailureAsync()
+        {
+            return notification.Interaction.FollowupAsync(
+                $"{NeoSmart.Unicode.Emoji.Warning} Failed to translate text. Please try again.",
+                ephemeral: true,
+                options: new RequestOptions { CancelToken = cancellationToken });
+        }
     }
 
     private Modal BuildModal(ulong messageId)
