@@ -11,7 +11,7 @@ using System.Net;
 
 namespace DiscordTranslationBot.Tests.Unit.Notifications.Handlers;
 
-public sealed class TranslateToMessageCommandHandlerTests
+internal sealed class TranslateToMessageCommandHandlerTests : IDisposable
 {
     private const ulong BotUserId = 1UL;
     private const ulong ChannelId = 2UL;
@@ -19,296 +19,268 @@ public sealed class TranslateToMessageCommandHandlerTests
     private const ulong UserId = 4UL;
     private const string SelectedLanguageCode = "en-US";
 
-    private readonly IMessageChannel _channel;
-    private readonly IDiscordClient _client;
-    private readonly IMessageHelper _messageHelper;
-    private readonly ITranslationRateLimiter _rateLimiter;
-    private readonly IMessage _referencedMessage;
+    private readonly IMessageChannelMock _channel;
+    private readonly IDiscordClientMock _client;
+    private readonly IMessageHelperMock _messageHelper;
+    private readonly ITranslationRateLimiterMock _rateLimiter;
+    private readonly IMessageMock _referencedMessage;
     private readonly TranslateToMessageCommandHandler _sut;
-    private readonly ITranslationProvider _translationProvider;
-    private readonly ITranslationProviderFactory _translationProviderFactory;
+    private readonly ITranslationProviderMock _translationProvider;
+    private readonly ITranslationProviderFactoryMock _translationProviderFactory;
 
     public TranslateToMessageCommandHandlerTests()
     {
-        _referencedMessage = Substitute.For<IMessage>();
+        _referencedMessage = IMessage.Mock();
         _referencedMessage.Content.Returns("text");
 
-        _channel = Substitute.For<IMessageChannel>();
+        _channel = IMessageChannel.Mock();
         _channel
-            .GetMessageAsync(ReferencedMessageId, Arg.Any<CacheMode>(), Arg.Any<RequestOptions?>())
-            .Returns(_referencedMessage);
+            .GetMessageAsync(ReferencedMessageId, Any(), Any())
+            .Returns(_referencedMessage.Object);
 
-        _client = Substitute.For<IDiscordClient>();
-        _client.CurrentUser.Id.Returns(BotUserId);
-        _client.GetChannelAsync(ChannelId, Arg.Any<CacheMode>(), Arg.Any<RequestOptions?>()).Returns(_channel);
+        _client = IDiscordClient.Mock();
+        var currentUser = ISelfUser.Mock();
+        currentUser.Id.Returns(BotUserId);
+        _client.CurrentUser.Returns(currentUser.Object);
+        _client.GetChannelAsync(ChannelId, Any(), Any()).Returns(_channel.Object);
 
-        _translationProvider = Substitute.For<ITranslationProvider>();
+        _translationProvider = ITranslationProvider.Mock();
         _translationProvider.SupportedLanguages.Returns(
             new Dictionary<string, string> { { SelectedLanguageCode, "English" } }.ToFrozenDictionary());
 
-        _translationProviderFactory = Substitute.For<ITranslationProviderFactory>();
-        _translationProviderFactory.PrimaryProvider.Returns(_translationProvider);
+        _translationProviderFactory = ITranslationProviderFactory.Mock();
+        _translationProviderFactory.PrimaryProvider.Returns(_translationProvider.Object);
 
-        _messageHelper = Substitute.For<IMessageHelper>();
+        _messageHelper = IMessageHelper.Mock();
 
-        _rateLimiter = Substitute.For<ITranslationRateLimiter>();
-        _rateLimiter.TryAcquire(Arg.Any<ulong>()).Returns(true);
+        _rateLimiter = ITranslationRateLimiter.Mock();
+        _rateLimiter.TryAcquire(Any()).Returns(true);
 
         _sut = new TranslateToMessageCommandHandler(
-            _client,
-            _translationProviderFactory,
-            _messageHelper,
-            _rateLimiter,
-            new LoggerFake<TranslateToMessageCommandHandler>());
+            _client.Object,
+            _translationProviderFactory.Object,
+            _messageHelper.Object,
+            _rateLimiter.Object,
+            Mock.Logger<TranslateToMessageCommandHandler>());
     }
 
-    [Fact]
-    public async Task Handle_MessageCommandExecutedNotification_ReturnsIfIncorrectCommandName()
+    public void Dispose()
+    {
+        ((IDisposable)_client).Dispose();
+    }
+
+    [Test]
+    public async Task Handle_MessageCommandExecutedNotification_ReturnsIfIncorrectCommandName(
+        CancellationToken cancellationToken)
     {
         // Arrange
-        var notification = new MessageCommandExecutedNotification
-        {
-            Interaction = Substitute.For<IMessageCommandInteraction>(),
-        };
-
-        notification.Interaction.Data.Name.Returns("incorrect_message_command_name");
+        var interaction = CreateMessageCommandInteraction("incorrect_message_command_name");
+        var notification = new MessageCommandExecutedNotification { Interaction = interaction.Object };
 
         // Act
-        await _sut.Handle(notification, TestContext.Current.CancellationToken);
+        await _sut.Handle(notification, cancellationToken: cancellationToken);
 
         // Assert
-        await notification.Interaction.DidNotReceiveWithAnyArgs().RespondAsync();
-        await notification.Interaction.DidNotReceiveWithAnyArgs().RespondWithModalAsync(default!);
+        interaction.RespondAsync(AnyArgs()).WasNeverCalled();
+        interaction.RespondWithModalAsync(AnyArgs()).WasNeverCalled();
     }
 
-    [Fact]
-    public async Task Handle_MessageCommandExecutedNotification_Returns_WhenTranslatingBotMessage()
+    [Test]
+    public async Task Handle_MessageCommandExecutedNotification_Returns_WhenTranslatingBotMessage(
+        CancellationToken cancellationToken)
     {
         // Arrange
-        var notification = new MessageCommandExecutedNotification
-        {
-            Interaction = Substitute.For<IMessageCommandInteraction>(),
-        };
-
-        notification.Interaction.Data.Name.Returns(MessageCommandConstants.TranslateTo.CommandName);
-        notification.Interaction.Data.Message.Author.Id.Returns(BotUserId);
+        var author = IUser.Mock();
+        author.Id.Returns(BotUserId);
+        _referencedMessage.Author.Returns(author.Object);
+        var interaction = CreateMessageCommandInteraction(MessageCommandConstants.TranslateTo.CommandName, _referencedMessage.Object);
+        var notification = new MessageCommandExecutedNotification { Interaction = interaction.Object };
 
         // Act
-        await _sut.Handle(notification, TestContext.Current.CancellationToken);
+        await _sut.Handle(notification, cancellationToken: cancellationToken);
 
         // Assert
-        await notification
-            .Interaction
-            .Received(1)
-            .RespondAsync(
-                $"{NeoSmart.Unicode.Emoji.NoEntry} Translating this bot's messages isn't allowed.",
-                ephemeral: true,
-                options: Arg.Any<RequestOptions?>());
-
-        await notification.Interaction.DidNotReceiveWithAnyArgs().RespondWithModalAsync(default!);
+        VerifyEphemeralResponse(
+            interaction,
+            $"{NeoSmart.Unicode.Emoji.NoEntry} Translating this bot's messages isn't allowed.");
+        interaction.RespondWithModalAsync(AnyArgs()).WasNeverCalled();
     }
 
-    [Fact]
-    public async Task Handle_MessageCommandExecutedNotification_EmptySourceText()
+    [Test]
+    public async Task Handle_MessageCommandExecutedNotification_EmptySourceText(CancellationToken cancellationToken)
     {
         // Arrange
-        var notification = new MessageCommandExecutedNotification
-        {
-            Interaction = Substitute.For<IMessageCommandInteraction>(),
-        };
-
-        notification.Interaction.Data.Name.Returns(MessageCommandConstants.TranslateTo.CommandName);
-        notification.Interaction.Data.Message.Content.Returns(" ");
+        _referencedMessage.Content.Returns(" ");
+        var interaction = CreateMessageCommandInteraction(MessageCommandConstants.TranslateTo.CommandName, _referencedMessage.Object);
+        var notification = new MessageCommandExecutedNotification { Interaction = interaction.Object };
 
         // Act
-        await _sut.Handle(notification, TestContext.Current.CancellationToken);
+        await _sut.Handle(notification, cancellationToken: cancellationToken);
 
         // Assert
-        await notification
-            .Interaction
-            .Received(1)
-            .RespondAsync(
-                $"{NeoSmart.Unicode.Emoji.Warning} No text to translate.",
-                ephemeral: true,
-                options: Arg.Any<RequestOptions?>());
-
-        await notification.Interaction.DidNotReceiveWithAnyArgs().RespondWithModalAsync(default!);
+        VerifyEphemeralResponse(interaction, $"{NeoSmart.Unicode.Emoji.Warning} No text to translate.");
+        interaction.RespondWithModalAsync(AnyArgs()).WasNeverCalled();
     }
 
-    [Fact]
-    public async Task Handle_MessageCommandExecutedNotification_RespondsWithModal()
+    [Test]
+    public async Task Handle_MessageCommandExecutedNotification_RespondsWithModal(CancellationToken cancellationToken)
     {
         // Arrange
-        var notification = new MessageCommandExecutedNotification
-        {
-            Interaction = Substitute.For<IMessageCommandInteraction>(),
-        };
-
-        notification.Interaction.Data.Name.Returns(MessageCommandConstants.TranslateTo.CommandName);
-        notification.Interaction.Data.Message.Content.Returns("text");
-        notification.Interaction.Data.Message.Id.Returns(ReferencedMessageId);
+        _referencedMessage.Id.Returns(ReferencedMessageId);
+        var interaction = CreateMessageCommandInteraction(MessageCommandConstants.TranslateTo.CommandName, _referencedMessage.Object);
+        var notification = new MessageCommandExecutedNotification { Interaction = interaction.Object };
 
         _translationProviderFactory.GetSupportedLanguagesForOptions().Returns([new SupportedLanguage("en", "English")]);
 
-        Modal? modal = null;
-
-        notification.Interaction.WhenForAnyArgs(x => x.RespondWithModalAsync(default!)).Do(x => modal = x.Arg<Modal>());
+        var modalArgument = Any<Modal>();
+        interaction.RespondWithModalAsync(modalArgument, Any()).Returns(() => Task.CompletedTask);
 
         // Act
-        await _sut.Handle(notification, TestContext.Current.CancellationToken);
+        await _sut.Handle(notification, cancellationToken: cancellationToken);
 
         // Assert
-        await notification.Interaction.ReceivedWithAnyArgs(1).RespondWithModalAsync(default!);
+        interaction.RespondWithModalAsync(AnyArgs()).WasCalled(Times.Once);
 
-        modal.Should().NotBeNull();
-        modal.CustomId.Should().Be($"{MessageCommandConstants.TranslateTo.ModalIdPrefix}{ReferencedMessageId}");
+        var modal = await Assert.That(modalArgument.Latest).IsNotNull();
+        await Assert.That(modal.CustomId).IsEqualTo($"{MessageCommandConstants.TranslateTo.ModalIdPrefix}{ReferencedMessageId}");
 
         var labels = modal.Component.Components.Cast<LabelComponent>().ToList();
-        labels.Should().HaveCount(2);
+        await Assert.That(labels).Count().IsEqualTo(2);
 
-        var languageSelect = labels[0].Component.Should().BeOfType<SelectMenuComponent>().Subject;
-        languageSelect.CustomId.Should().Be(MessageCommandConstants.TranslateTo.LanguageSelectMenuId);
-        languageSelect.Options.Should().ContainSingle(o => o.Label == "English" && o.Value == "en");
+        var languageSelectComponent = labels[0].Component;
+        await Assert.That(languageSelectComponent.GetType()).IsEqualTo(typeof(SelectMenuComponent));
+        var languageSelect = (SelectMenuComponent)languageSelectComponent;
+        await Assert.That(languageSelect.CustomId).IsEqualTo(MessageCommandConstants.TranslateTo.LanguageSelectMenuId);
+        await Assert.That(languageSelect.Options).HasSingleItem(o => o.Label == "English" && o.Value == "en");
 
-        var shareCheckbox = labels[1].Component.Should().BeOfType<CheckboxComponent>().Subject;
-        shareCheckbox.CustomId.Should().Be(MessageCommandConstants.TranslateTo.ShareCheckboxId);
-        shareCheckbox.DefaultState.Should().BeFalse();
+        var shareCheckboxComponent = labels[1].Component;
+        await Assert.That(shareCheckboxComponent.GetType()).IsEqualTo(typeof(CheckboxComponent));
+        var shareCheckbox = (CheckboxComponent)shareCheckboxComponent;
+        await Assert.That(shareCheckbox.CustomId).IsEqualTo(MessageCommandConstants.TranslateTo.ShareCheckboxId);
+        await Assert.That(shareCheckbox.DefaultState).IsFalse();
     }
 
-    [Theory]
-    [InlineData("incorrect_modal_id")]
-    [InlineData($"{MessageCommandConstants.TranslateTo.ModalIdPrefix}not_a_message_id")]
-    public async Task Handle_ModalSubmittedNotification_ReturnsIfIncorrectCustomId(string customId)
+    [Test]
+    [Arguments("incorrect_modal_id")]
+    [Arguments($"{MessageCommandConstants.TranslateTo.ModalIdPrefix}not_a_message_id")]
+    public async Task Handle_ModalSubmittedNotification_ReturnsIfIncorrectCustomId(
+        string customId,
+        CancellationToken cancellationToken)
     {
         // Arrange
-        var notification = new ModalSubmittedNotification { Interaction = Substitute.For<IModalInteraction>() };
-        notification.Interaction.Data.CustomId.Returns(customId);
+        var data = IModalInteractionData.Mock();
+        data.CustomId.Returns(customId);
+        var interaction = IModalInteraction.Mock();
+        interaction.Data.Returns(data.Object);
+        var notification = new ModalSubmittedNotification { Interaction = interaction.Object };
 
         // Act
-        await _sut.Handle(notification, TestContext.Current.CancellationToken);
+        await _sut.Handle(notification, cancellationToken: cancellationToken);
 
         // Assert
-        _rateLimiter.DidNotReceiveWithAnyArgs().TryAcquire(default);
-        await notification.Interaction.DidNotReceiveWithAnyArgs().DeferAsync();
+        _rateLimiter.TryAcquire(Any()).WasNeverCalled();
+        interaction.DeferAsync(AnyArgs()).WasNeverCalled();
     }
 
-    [Fact]
-    public async Task Handle_ModalSubmittedNotification_Returns_WhenRateLimited()
+    [Test]
+    public async Task Handle_ModalSubmittedNotification_Returns_WhenRateLimited(CancellationToken cancellationToken)
     {
         // Arrange
-        var notification = CreateModalSubmittedNotification();
+        var interaction = CreateModalInteraction();
+        var notification = new ModalSubmittedNotification { Interaction = interaction.Object };
 
         _rateLimiter.TryAcquire(UserId).Returns(false);
 
         // Act
-        await _sut.Handle(notification, TestContext.Current.CancellationToken);
+        await _sut.Handle(notification, cancellationToken: cancellationToken);
 
         // Assert
-        await notification
-            .Interaction
-            .Received(1)
+        interaction
             .RespondAsync(
                 $"{NeoSmart.Unicode.Emoji.Warning} {ITranslationRateLimiter.RateLimitedMessage}",
+                embeds: IsNull<Embed[]>(),
+                isTTS: false,
                 ephemeral: true,
-                options: Arg.Any<RequestOptions?>());
+                allowedMentions: IsNull<AllowedMentions>(),
+                components: IsNull<MessageComponent>(),
+                embed: IsNull<Embed>(),
+                options: Any(),
+                poll: IsNull<PollProperties>(),
+                flags: MessageFlags.None)
+            .WasCalled(Times.Once);
 
-        await notification.Interaction.DidNotReceiveWithAnyArgs().DeferAsync();
+        interaction.DeferAsync(AnyArgs()).WasNeverCalled();
 
-        await _translationProvider
-            .DidNotReceiveWithAnyArgs()
-            .TranslateAsync(default!, default!, TestContext.Current.CancellationToken);
+        _translationProvider.TranslateAsync(AnyArgs()).WasNeverCalled();
     }
 
-    [Fact]
-    public async Task Handle_ModalSubmittedNotification_ReferencedMessageDeleted()
+    [Test]
+    public async Task Handle_ModalSubmittedNotification_ReferencedMessageDeleted(CancellationToken cancellationToken)
     {
         // Arrange
-        var notification = CreateModalSubmittedNotification();
+        var interaction = CreateModalInteraction();
+        var notification = new ModalSubmittedNotification { Interaction = interaction.Object };
 
         _channel
-            .GetMessageAsync(ReferencedMessageId, Arg.Any<CacheMode>(), Arg.Any<RequestOptions?>())
-            .Returns((IMessage?)null);
+            .GetMessageAsync(ReferencedMessageId, Any(), Any())
+            .Returns((IMessage)null!);
 
         // Act
-        await _sut.Handle(notification, TestContext.Current.CancellationToken);
+        await _sut.Handle(notification, cancellationToken: cancellationToken);
 
         // Assert
-        await notification.Interaction.Received(1).DeferAsync(true, Arg.Any<RequestOptions?>());
-
-        await notification
-            .Interaction
-            .Received(1)
-            .FollowupAsync(
-                $"{NeoSmart.Unicode.Emoji.Warning} The original message was deleted.",
-                ephemeral: true,
-                options: Arg.Any<RequestOptions?>());
-
-        await _translationProvider
-            .DidNotReceiveWithAnyArgs()
-            .TranslateAsync(default!, default!, TestContext.Current.CancellationToken);
+        interaction.DeferAsync(true, Any()).WasCalled(Times.Once);
+        VerifyEphemeralFollowup(interaction, $"{NeoSmart.Unicode.Emoji.Warning} The original message was deleted.");
+        _translationProvider.TranslateAsync(AnyArgs()).WasNeverCalled();
     }
 
-    [Fact]
-    public async Task Handle_ModalSubmittedNotification_MissingPermissions()
+    [Test]
+    public async Task Handle_ModalSubmittedNotification_MissingPermissions(CancellationToken cancellationToken)
     {
         // Arrange
-        var notification = CreateModalSubmittedNotification();
+        var interaction = CreateModalInteraction();
+        var notification = new ModalSubmittedNotification { Interaction = interaction.Object };
 
         _channel
-            .GetMessageAsync(ReferencedMessageId, Arg.Any<CacheMode>(), Arg.Any<RequestOptions?>())
-            .ThrowsAsync(new HttpException(HttpStatusCode.Forbidden, Substitute.For<IRequest>()));
+            .GetMessageAsync(ReferencedMessageId, Any(), Any())
+            .Throws(new HttpException(HttpStatusCode.Forbidden, IRequest.Mock().Object));
 
         // Act
-        await _sut.Handle(notification, TestContext.Current.CancellationToken);
+        await _sut.Handle(notification, cancellationToken: cancellationToken);
 
         // Assert
-        await notification
-            .Interaction
-            .Received(1)
-            .FollowupAsync(
-                $"{NeoSmart.Unicode.Emoji.Warning} The bot is missing permissions in this channel.",
-                ephemeral: true,
-                options: Arg.Any<RequestOptions?>());
-
-        await _translationProvider
-            .DidNotReceiveWithAnyArgs()
-            .TranslateAsync(default!, default!, TestContext.Current.CancellationToken);
+        VerifyEphemeralFollowup(interaction, $"{NeoSmart.Unicode.Emoji.Warning} The bot is missing permissions in this channel.");
+        _translationProvider.TranslateAsync(AnyArgs()).WasNeverCalled();
     }
 
-    [Fact]
-    public async Task Handle_ModalSubmittedNotification_EmptySourceText()
+    [Test]
+    public async Task Handle_ModalSubmittedNotification_EmptySourceText(CancellationToken cancellationToken)
     {
         // Arrange
-        var notification = CreateModalSubmittedNotification();
+        var interaction = CreateModalInteraction();
+        var notification = new ModalSubmittedNotification { Interaction = interaction.Object };
 
         _referencedMessage.Content.Returns(" ");
 
         // Act
-        await _sut.Handle(notification, TestContext.Current.CancellationToken);
+        await _sut.Handle(notification, cancellationToken: cancellationToken);
 
         // Assert
-        await notification
-            .Interaction
-            .Received(1)
-            .FollowupAsync(
-                $"{NeoSmart.Unicode.Emoji.Warning} No text to translate.",
-                ephemeral: true,
-                options: Arg.Any<RequestOptions?>());
-
-        await _translationProvider
-            .DidNotReceiveWithAnyArgs()
-            .TranslateAsync(default!, default!, TestContext.Current.CancellationToken);
+        VerifyEphemeralFollowup(interaction, $"{NeoSmart.Unicode.Emoji.Warning} No text to translate.");
+        _translationProvider.TranslateAsync(AnyArgs()).WasNeverCalled();
     }
 
-    [Fact]
-    public async Task Handle_ModalSubmittedNotification_FailureToDetectSourceLanguageOrResultIsSame()
+    [Test]
+    public async Task Handle_ModalSubmittedNotification_FailureToDetectSourceLanguageOrResultIsSame(
+        CancellationToken cancellationToken)
     {
         // Arrange
-        var notification = CreateModalSubmittedNotification();
+        var interaction = CreateModalInteraction();
+        var notification = new ModalSubmittedNotification { Interaction = interaction.Object };
 
         _translationProvider
-            .TranslateAsync(default!, default!, TestContext.Current.CancellationToken)
-            .ReturnsForAnyArgs(
+            .TranslateAsync(AnyArgs())
+            .Returns(
                 new TranslationOutcome(new TranslationResult
                 {
                     TargetLanguageCode = SelectedLanguageCode,
@@ -316,56 +288,50 @@ public sealed class TranslateToMessageCommandHandlerTests
                 }));
 
         // Act
-        await _sut.Handle(notification, TestContext.Current.CancellationToken);
+        await _sut.Handle(notification, cancellationToken: cancellationToken);
 
         // Assert
-        await notification
-            .Interaction
-            .Received(1)
-            .FollowupAsync(
-                $"{NeoSmart.Unicode.Emoji.Warning} Couldn't detect the source language to translate from or the result is the same.",
-                ephemeral: true,
-                options: Arg.Any<RequestOptions?>());
+        VerifyEphemeralFollowup(
+            interaction,
+            $"{NeoSmart.Unicode.Emoji.Warning} Couldn't detect the source language to translate from or the result is the same.");
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Handle_ModalSubmittedNotification_TranslationFails_SendsGenericReply(bool throws)
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task Handle_ModalSubmittedNotification_TranslationFails_SendsGenericReply(
+        bool throws,
+        CancellationToken cancellationToken)
     {
         // Arrange
-        var notification = CreateModalSubmittedNotification();
+        var interaction = CreateModalInteraction();
+        var notification = new ModalSubmittedNotification { Interaction = interaction.Object };
 
         _translationProvider
-            .TranslateAsync(default!, default!, TestContext.Current.CancellationToken)
-            .ReturnsForAnyArgs(_ => throws
+            .TranslateAsync(AnyArgs())
+            .ReturnsAsync(throws
                 ? Task.FromException<TranslationOutcome>(new InvalidOperationException())
                 : Task.FromResult<TranslationOutcome>(new ProviderFailure("Internal provider detail.")));
 
         // Act
-        await _sut.Handle(notification, TestContext.Current.CancellationToken);
+        await _sut.Handle(notification, cancellationToken: cancellationToken);
 
         // Assert
-        await notification
-            .Interaction
-            .Received(1)
-            .FollowupAsync(
-                $"{NeoSmart.Unicode.Emoji.Warning} Failed to translate text. Please try again.",
-                ephemeral: true,
-                options: Arg.Any<RequestOptions?>());
+        VerifyEphemeralFollowup(interaction, $"{NeoSmart.Unicode.Emoji.Warning} Failed to translate text. Please try again.");
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Handle_ModalSubmittedNotification_Success(bool share)
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Handle_ModalSubmittedNotification_Success(bool share, CancellationToken cancellationToken)
     {
         // Arrange
-        var notification = CreateModalSubmittedNotification(share);
+        var interaction = CreateModalInteraction(share);
+        var notification = new ModalSubmittedNotification { Interaction = interaction.Object };
 
         _translationProvider
-            .TranslateAsync(default!, default!, TestContext.Current.CancellationToken)
-            .ReturnsForAnyArgs(
+            .TranslateAsync(AnyArgs())
+            .Returns(
                 new TranslationOutcome(new TranslationResult
                 {
                     TargetLanguageCode = SelectedLanguageCode,
@@ -374,79 +340,134 @@ public sealed class TranslateToMessageCommandHandlerTests
 
         const string translationReplyText = "result";
         _messageHelper
-            .BuildTranslationReplyWithReference(_referencedMessage, Arg.Any<TranslationResult>(), Arg.Any<ulong?>())
+            .BuildTranslationReplyWithReference(Is(_referencedMessage.Object), Any(), Any())
             .Returns(translationReplyText);
 
-        string? receivedSentMessageText = null;
-        AllowedMentions? receivedAllowedMentions = null;
-        ulong? receivedReferencedMessageId = null;
-
-        _referencedMessage
-            .Channel
-            .WhenForAnyArgs(x => x.SendMessageAsync())
-            .Do(x =>
-            {
-                receivedSentMessageText = x.ArgAt<string>(0);
-                receivedAllowedMentions = x.Arg<AllowedMentions>();
-                receivedReferencedMessageId = x.Arg<MessageReference>().MessageId.Value;
-            });
+        var sentText = Any<string>();
+        var sentAllowedMentions = Any<AllowedMentions>();
+        var sentMessageReference = Any<MessageReference>();
+        var referencedMessageChannel = IMessageChannel.Mock();
+        _referencedMessage.Channel.Returns(referencedMessageChannel.Object);
+        referencedMessageChannel
+            .SendMessageAsync(
+                sentText,
+                isTTS: Any(),
+                embed: Any(),
+                options: Any(),
+                allowedMentions: sentAllowedMentions,
+                messageReference: sentMessageReference,
+                components: Any(),
+                stickers: Any(),
+                embeds: Any(),
+                flags: Any(),
+                poll: Any())
+            .Returns(IUserMessage.Mock().Object);
 
         // Act
-        await _sut.Handle(notification, TestContext.Current.CancellationToken);
+        await _sut.Handle(notification, cancellationToken: cancellationToken);
 
         // Assert
-        await _translationProvider
-            .Received(1)
+        _translationProvider
             .TranslateAsync(
-                Arg.Is<SupportedLanguage>(x => x.LangCode == SelectedLanguageCode),
+                Is<SupportedLanguage>(x => x.LangCode == SelectedLanguageCode),
                 "text",
-                TestContext.Current.CancellationToken);
+                cancellationToken: cancellationToken,
+                sourceLangCode: IsNull<string?>())
+            .WasCalled(Times.Once);
 
         _messageHelper
-            .Received(1)
             .BuildTranslationReplyWithReference(
-                _referencedMessage,
-                Arg.Any<TranslationResult>(),
-                share ? UserId : null);
+                Is(_referencedMessage.Object),
+                Any(),
+                share ? UserId : (ulong?)null)
+            .WasCalled(Times.Once);
 
         if (share)
         {
-            await notification.Interaction.Received(1).DeleteOriginalResponseAsync(Arg.Any<RequestOptions?>());
-            await _referencedMessage.Channel.ReceivedWithAnyArgs(1).SendMessageAsync();
-            receivedSentMessageText.Should().Be(translationReplyText);
-            receivedAllowedMentions.Should().BeSameAs(AllowedMentions.None);
-            receivedReferencedMessageId.Should().Be(ReferencedMessageId);
+            interaction.DeleteOriginalResponseAsync(Any()).WasCalled(Times.Once);
+            referencedMessageChannel.SendMessageAsync(AnyArgs()).WasCalled(Times.Once);
+            await Assert.That(sentText.Latest).IsEqualTo(translationReplyText);
+            await Assert.That(sentAllowedMentions.Latest).IsSameReferenceAs(AllowedMentions.None);
+            await Assert.That(sentMessageReference.Latest?.MessageId.Value).IsEqualTo(ReferencedMessageId);
         }
         else
         {
-            await notification
-                .Interaction
-                .Received(1)
-                .FollowupAsync(translationReplyText, ephemeral: true, options: Arg.Any<RequestOptions?>());
-
-            await _referencedMessage.Channel.DidNotReceiveWithAnyArgs().SendMessageAsync();
+            VerifyEphemeralFollowup(interaction, translationReplyText);
+            referencedMessageChannel.SendMessageAsync(AnyArgs()).WasNeverCalled();
         }
     }
 
-    private static ModalSubmittedNotification CreateModalSubmittedNotification(bool share = false)
+    private static IMessageCommandInteractionMock CreateMessageCommandInteraction(string commandName, IMessage? message = null)
     {
-        var notification = new ModalSubmittedNotification { Interaction = Substitute.For<IModalInteraction>() };
-        notification.Interaction.Data.CustomId.Returns(
-            $"{MessageCommandConstants.TranslateTo.ModalIdPrefix}{ReferencedMessageId}");
+        var data = IMessageCommandInteractionData.Mock();
+        data.Name.Returns(commandName);
+        if (message is not null)
+        {
+            data.Message.Returns(message);
+        }
 
-        notification.Interaction.ChannelId.Returns(ChannelId);
-        notification.Interaction.User.Id.Returns(UserId);
+        var interaction = IMessageCommandInteraction.Mock();
+        interaction.Data.Returns(data.Object);
+        return interaction;
+    }
 
-        var languageSelect = Substitute.For<IComponentInteractionData>();
+    private static IModalInteractionMock CreateModalInteraction(bool share = false)
+    {
+        var data = IModalInteractionData.Mock();
+        data.CustomId.Returns($"{MessageCommandConstants.TranslateTo.ModalIdPrefix}{ReferencedMessageId}");
+
+        var languageSelect = IComponentInteractionData.Mock();
         languageSelect.CustomId.Returns(MessageCommandConstants.TranslateTo.LanguageSelectMenuId);
         languageSelect.Values.Returns([SelectedLanguageCode]);
 
-        var shareCheckbox = Substitute.For<IComponentInteractionData>();
+        var shareCheckbox = IComponentInteractionData.Mock();
         shareCheckbox.CustomId.Returns(MessageCommandConstants.TranslateTo.ShareCheckboxId);
         shareCheckbox.BoolValue.Returns(share);
 
-        notification.Interaction.Data.Components.Returns([languageSelect, shareCheckbox]);
+        data.Components.Returns([languageSelect.Object, shareCheckbox.Object]);
 
-        return notification;
+        var user = IUser.Mock();
+        user.Id.Returns(UserId);
+
+        var interaction = IModalInteraction.Mock();
+        interaction.Data.Returns(data.Object);
+        interaction.ChannelId.Returns(ChannelId);
+        interaction.User.Returns(user.Object);
+
+        return interaction;
+    }
+
+    private static void VerifyEphemeralResponse(IMessageCommandInteractionMock interaction, string text)
+    {
+        interaction
+            .RespondAsync(
+                text,
+                embeds: IsNull<Embed[]>(),
+                isTTS: false,
+                ephemeral: true,
+                allowedMentions: IsNull<AllowedMentions>(),
+                components: IsNull<MessageComponent>(),
+                embed: IsNull<Embed>(),
+                options: Any(),
+                poll: IsNull<PollProperties>(),
+                flags: MessageFlags.None)
+            .WasCalled(Times.Once);
+    }
+
+    private static void VerifyEphemeralFollowup(IModalInteractionMock interaction, string text)
+    {
+        interaction
+            .FollowupAsync(
+                text,
+                embeds: IsNull<Embed[]>(),
+                isTTS: false,
+                ephemeral: true,
+                allowedMentions: IsNull<AllowedMentions>(),
+                components: IsNull<MessageComponent>(),
+                embed: IsNull<Embed>(),
+                options: Any(),
+                poll: IsNull<PollProperties>(),
+                flags: MessageFlags.None)
+            .WasCalled(Times.Once);
     }
 }

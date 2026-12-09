@@ -26,13 +26,10 @@ jobs:
             -   name: Restore dependencies
                 run: dotnet restore
             -   name: Test
-                run: dotnet test --no-restore -c Release --results-directory ./test-results -- --report-xunit-ctrf
+                run: dotnet test --no-restore -c Release
             -   if: always()
-                name: Publish test report
-                uses: ctrf-io/github-test-reporter@15e755e3b91ecb55ad8f58428be50691d30d4c41 # v1.5.0
+                name: Upload test report
+                uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
                 with:
-                    report-path: ./test-results/*.ctrf
-                    summary-report: true
-                    file-report: true
-                    failed-folded-report: true
-                    skipped-report: true
+                    name: test-report-${{ runner.os }}
+                    path: '**/TestResults/*-report.html'

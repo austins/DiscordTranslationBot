@@ -2,14 +2,14 @@ using DiscordTranslationBot.Services;
 
 namespace DiscordTranslationBot.Tests.Unit.Services;
 
-public sealed class TranslationRateLimiterTests : IDisposable
+internal sealed class TranslationRateLimiterTests : IDisposable
 {
-    private readonly LoggerFake<TranslationRateLimiter> _logger;
+    private readonly MockLogger<TranslationRateLimiter> _logger;
     private readonly TranslationRateLimiter _sut;
 
     public TranslationRateLimiterTests()
     {
-        _logger = new LoggerFake<TranslationRateLimiter>();
+        _logger = Mock.Logger<TranslationRateLimiter>();
         _sut = new TranslationRateLimiter(_logger);
     }
 
@@ -18,28 +18,28 @@ public sealed class TranslationRateLimiterTests : IDisposable
         _sut.Dispose();
     }
 
-    [Fact]
-    public void TryAcquire_ReturnsFalse_WhenPermitLimitExceeded()
+    [Test]
+    public async Task TryAcquire_ReturnsFalse_WhenPermitLimitExceeded()
     {
         // Arrange
         const ulong userId = 1UL;
 
         for (var i = 0; i < TranslationRateLimiter.PermitLimit; i++)
         {
-            _sut.TryAcquire(userId).Should().BeTrue();
+            await Assert.That(_sut.TryAcquire(userId)).IsTrue();
         }
 
         // Act
         var result = _sut.TryAcquire(userId);
 
         // Assert
-        result.Should().BeFalse();
-        _logger.Entries.Should().ContainSingle();
-        _logger.Entries[0].LogLevel.Should().Be(LogLevel.Warning);
+        await Assert.That(result).IsFalse();
+        await Assert.That(_logger.Entries).HasSingleItem();
+        await Assert.That(_logger.Entries[0].LogLevel).IsEqualTo(LogLevel.Warning);
     }
 
-    [Fact]
-    public void TryAcquire_IsPartitionedByUser()
+    [Test]
+    public async Task TryAcquire_IsPartitionedByUser()
     {
         // Arrange
         for (var i = 0; i < TranslationRateLimiter.PermitLimit; i++)
@@ -51,6 +51,6 @@ public sealed class TranslationRateLimiterTests : IDisposable
         var result = _sut.TryAcquire(2UL);
 
         // Assert
-        result.Should().BeTrue();
+        await Assert.That(result).IsTrue();
     }
 }

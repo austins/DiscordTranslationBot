@@ -2,29 +2,33 @@ using Discord;
 using DiscordTranslationBot.Commands.TempReplies;
 using DiscordTranslationBot.Discord.Models;
 using DiscordTranslationBot.Jobs;
+using Mediator;
 
 namespace DiscordTranslationBot.Tests.Unit.Commands.TempReplies;
 
-public sealed class SendTempReplyHandlerTests
+internal sealed class SendTempReplyHandlerTests
 {
-    private readonly LoggerFake<SendTempReplyHandler> _logger;
-    private readonly IScheduler _scheduler;
+    private readonly MockLogger<SendTempReplyHandler> _logger;
+    private readonly Mock<IScheduler> _scheduler;
     private readonly SendTempReplyHandler _sut;
 
     public SendTempReplyHandlerTests()
     {
-        _scheduler = Substitute.For<IScheduler>();
-        _logger = new LoggerFake<SendTempReplyHandler>();
+        _scheduler = IScheduler.Mock();
+        _logger = Mock.Logger<SendTempReplyHandler>();
 
-        _sut = new SendTempReplyHandler(_scheduler, _logger);
+        _sut = new SendTempReplyHandler(_scheduler.Object, _logger);
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Handle_SendTempReply_Success(bool hasReaction)
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task Handle_SendTempReply_Success(bool hasReaction, CancellationToken cancellationToken)
     {
         // Arrange
+        var source = IUserMessage.Mock();
+        var channel = IMessageChannel.Mock();
+        source.Channel.Returns(channel.Object);
         var command = new SendTempReply
         {
             Text = "test",
@@ -32,78 +36,77 @@ public sealed class SendTempReplyHandlerTests
                 ? new ReactionInfo
                 {
                     UserId = 1,
-                    Emote = Substitute.For<IEmote>(),
+                    Emote = IEmote.Mock().Object,
                 }
                 : null,
-            SourceMessage = Substitute.For<IUserMessage>(),
+            SourceMessage = source.Object,
         };
 
         const ulong sourceMessageId = 100UL;
-        command.SourceMessage.Id.Returns(sourceMessageId);
+        source.Id.Returns(sourceMessageId);
 
-        var reply = Substitute.For<IUserMessage>();
-        command.SourceMessage.Channel.SendMessageAsync().ReturnsForAnyArgs(reply);
+        var reply = IUserMessage.Mock();
+        channel.SendMessageAsync(AnyArgs()).Returns(reply.Object);
 
         // Act
-        await _sut.Handle(command, TestContext.Current.CancellationToken);
+        await _sut.Handle(command, cancellationToken);
 
         // Assert
-        await command
-            .SourceMessage.Channel.Received(1)
-            .SendMessageAsync(
+        channel.SendMessageAsync(
                 command.Text,
-                Arg.Any<bool>(),
-                Arg.Any<Embed>(),
-                Arg.Any<RequestOptions>(),
+                Any<bool>(),
+                Any<Embed>(),
+                Any<RequestOptions>(),
                 AllowedMentions.None,
-                Arg.Is<MessageReference>(x => x.MessageId.Value == sourceMessageId),
-                Arg.Any<MessageComponent>(),
-                Arg.Any<ISticker[]>(),
-                Arg.Any<Embed[]>(),
-                Arg.Any<MessageFlags>(),
-                Arg.Any<PollProperties>());
+                Is<MessageReference>(x => x.MessageId.Value == sourceMessageId),
+                Any<MessageComponent>(),
+                Any<ISticker[]>(),
+                Any<Embed[]>(),
+                Any<MessageFlags>(),
+                Any<PollProperties>())
+            .WasCalled(Times.Once);
 
-        await _scheduler
-            .Received(1)
-            .ScheduleAsync(
-                Arg.Is<DeleteTempReply>(x =>
-                    ReferenceEquals(x.Reply, reply)
-                    && x.SourceMessageId == sourceMessageId
-                    && ReferenceEquals(x.ReactionInfo, command.ReactionInfo)),
+        _scheduler.ScheduleAsync(
+                Is<ICommand>(x => x is DeleteTempReply deletion &&
+                    ReferenceEquals(deletion.Reply, reply.Object)
+                    && deletion.SourceMessageId == sourceMessageId
+                    && ReferenceEquals(deletion.ReactionInfo, command.ReactionInfo)),
                 command.DeletionDelay,
-                TestContext.Current.CancellationToken);
+                cancellationToken)
+            .WasCalled(Times.Once);
     }
 
-    [Fact]
-    public async Task Handle_SendTempReply_FailedToSendTempMessage()
+    [Test]
+    public async Task Handle_SendTempReply_FailedToSendTempMessage(CancellationToken cancellationToken)
     {
         // Arrange
+        var source = IUserMessage.Mock();
+        var channel = IMessageChannel.Mock();
+        source.Channel.Returns(channel.Object);
         var command = new SendTempReply
         {
             Text = "test",
             ReactionInfo = null,
-            SourceMessage = Substitute.For<IUserMessage>(),
+            SourceMessage = source.Object,
         };
 
         const ulong sourceMessageId = 100UL;
-        command.SourceMessage.Id.Returns(sourceMessageId);
+        source.Id.Returns(sourceMessageId);
 
         var exception = new Exception();
-        command.SourceMessage.Channel.SendMessageAsync().ThrowsAsyncForAnyArgs(exception);
+        channel.SendMessageAsync(AnyArgs()).Throws(exception);
 
         // Act + Assert
-        await _sut
-            .Awaiting(x => x.Handle(command, TestContext.Current.CancellationToken))
-            .Should()
-            .ThrowAsync<Exception>();
+        await Assert.That(async () => await _sut.Handle(command, cancellationToken))
+            .Throws<Exception>();
 
-        await command.SourceMessage.Channel.ReceivedWithAnyArgs(1).SendMessageAsync();
+        channel.SendMessageAsync(AnyArgs()).WasCalled(Times.Once);
 
-        _logger.Entries.Should().ContainSingle();
-        _logger.Entries[0].LogLevel.Should().Be(LogLevel.Error);
-        _logger.Entries[0].Exception.Should().Be(exception);
-        _logger.Entries[0].Message.Should().Contain($"message ID {sourceMessageId}");
+        await Assert.That(_logger.Entries).HasSingleItem();
+        await Assert.That(_logger.Entries[0].LogLevel).IsEqualTo(LogLevel.Error);
+        await Assert.That(_logger.Entries[0].Exception).IsEqualTo(exception);
+        await Assert.That(_logger.Entries[0].Message).Contains($"message ID {sourceMessageId}");
 
-        _scheduler.ReceivedCalls().Should().BeEmpty();
+        await Assert.That(_scheduler.Invocations).IsEmpty();
     }
 }

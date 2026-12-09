@@ -11,21 +11,33 @@ using Languages = DiscordTranslationBot.Providers.Translation.AzureTranslator.Mo
 
 namespace DiscordTranslationBot.Tests.Unit.Providers.Translation.AzureTranslator;
 
-public sealed class AzureTranslatorProviderTests : IAsyncLifetime
+internal sealed class AzureTranslatorProviderTests : IDisposable
 {
-    private readonly IAzureTranslatorClient _client;
+    private readonly Mock<IAzureTranslatorClient> _client;
     private readonly Country _country;
     private readonly Instrumentation _instrumentation;
-    private readonly LoggerFake<AzureTranslatorProvider> _logger;
+    private readonly MockLogger<AzureTranslatorProvider> _logger;
     private readonly AzureTranslatorProvider _sut;
 
     public AzureTranslatorProviderTests()
     {
         _country = new Country(Emoji.FlagFrance, ["fr"]);
 
-        _client = Substitute.For<IAzureTranslatorClient>();
+        _client = IAzureTranslatorClient.Mock();
 
-        var languagesResponse = Substitute.For<IApiResponse<Languages>>();
+        _logger = Mock.Logger<AzureTranslatorProvider>();
+
+        var environment = IHostEnvironment.Mock();
+        environment.ApplicationName.Returns("Test");
+        _instrumentation = new Instrumentation(environment.Object);
+
+        _sut = new AzureTranslatorProvider(_client.Object, _instrumentation, _logger);
+    }
+
+    [Before(Test)]
+    public async Task InitializeAsync(CancellationToken cancellationToken)
+    {
+        using var languagesResponse = IApiResponse<Languages>.Mock();
         languagesResponse.IsSuccessStatusCode.Returns(true);
         languagesResponse.Content.Returns(
             new Languages
@@ -37,30 +49,17 @@ public sealed class AzureTranslatorProviderTests : IAsyncLifetime
                 },
             });
 
-        _client.GetLanguagesAsync(default).ReturnsForAnyArgs(languagesResponse);
-
-        _logger = new LoggerFake<AzureTranslatorProvider>();
-
-        var environment = Substitute.For<IHostEnvironment>();
-        environment.ApplicationName.Returns("Test");
-        _instrumentation = new Instrumentation(environment);
-
-        _sut = new AzureTranslatorProvider(_client, _instrumentation, _logger);
+        _client.GetLanguagesAsync(cancellationToken).Returns(languagesResponse.Object);
+        await _sut.InitializeSupportedLanguagesAsync(cancellationToken);
     }
 
-    public async ValueTask InitializeAsync()
-    {
-        await _sut.InitializeSupportedLanguagesAsync(TestContext.Current.CancellationToken);
-    }
-
-    public ValueTask DisposeAsync()
+    public void Dispose()
     {
         _instrumentation.Dispose();
-        return ValueTask.CompletedTask;
     }
 
-    [Fact]
-    public async Task TranslateAsync_WithSourceLanguage_Returns_Expected()
+    [Test]
+    public async Task TranslateAsync_WithSourceLanguage_Returns_Expected(CancellationToken cancellationToken)
     {
         // Arrange
         var targetLanguage = new SupportedLanguage("fr", "French");
@@ -77,7 +76,7 @@ public sealed class AzureTranslatorProviderTests : IAsyncLifetime
             TranslatedText = "translated",
         };
 
-        var response = Substitute.For<IApiResponse<IList<TranslateResult>>>();
+        using var response = IApiResponse<IList<TranslateResult>>.Mock();
         response.IsSuccessStatusCode.Returns(true);
 
         response.Content.Returns(
@@ -86,24 +85,24 @@ public sealed class AzureTranslatorProviderTests : IAsyncLifetime
         _client
             .TranslateAsync(
                 expected.TargetLanguageCode,
-                Arg.Is<IList<TranslateRequest>>(x => x[0].Text == text),
-                TestContext.Current.CancellationToken,
+                Is<IList<TranslateRequest>>(x => x[0].Text == text),
+                cancellationToken,
                 sourceLangCode)
-            .Returns(response);
+            .Returns(response.Object);
 
         // Act
         var result = await _sut.TranslateAsync(
             targetLanguage,
             text,
-            TestContext.Current.CancellationToken,
+            cancellationToken,
             sourceLangCode);
 
         // Assert
-        result.Value.Should().BeOfType<TranslationResult>().Which.Should().BeEquivalentTo(expected);
+        await Assert.That(result.Value).IsTypeOf<TranslationResult>().And.IsEquivalentTo(expected);
     }
 
-    [Fact]
-    public async Task TranslateByCountryAsync_Returns_Expected()
+    [Test]
+    public async Task TranslateByCountryAsync_Returns_Expected(CancellationToken cancellationToken)
     {
         // Arrange
         const string text = "test";
@@ -117,7 +116,7 @@ public sealed class AzureTranslatorProviderTests : IAsyncLifetime
             TranslatedText = "translated",
         };
 
-        var response = Substitute.For<IApiResponse<IList<TranslateResult>>>();
+        using var response = IApiResponse<IList<TranslateResult>>.Mock();
         response.IsSuccessStatusCode.Returns(true);
 
         response.Content.Returns(
@@ -132,90 +131,89 @@ public sealed class AzureTranslatorProviderTests : IAsyncLifetime
         _client
             .TranslateAsync(
                 expected.TargetLanguageCode,
-                Arg.Is<IList<TranslateRequest>>(x => x[0].Text == text),
-                TestContext.Current.CancellationToken,
-                Arg.Any<string?>())
-            .Returns(response);
+                Is<IList<TranslateRequest>>(x => x[0].Text == text),
+                cancellationToken,
+                Any<string?>())
+            .Returns(response.Object);
 
         // Act
-        var result = await _sut.TranslateByCountryAsync(_country, text, TestContext.Current.CancellationToken);
+        var result = await _sut.TranslateByCountryAsync(_country, text, cancellationToken);
 
         // Assert
-        result.Value.Should().BeOfType<TranslationResult>().Which.Should().BeEquivalentTo(expected);
+        await Assert.That(result.Value).IsTypeOf<TranslationResult>().And.IsEquivalentTo(expected);
     }
 
-    [Fact]
-    public async Task InitializeSupportedLanguagesAsync_Throws_InvalidOperationException_WhenNoSupportedLanguageCodes()
+    [Test]
+    public async Task InitializeSupportedLanguagesAsync_Throws_InvalidOperationException_WhenNoSupportedLanguageCodes(CancellationToken cancellationToken)
     {
         // Arrange
-        _client.ClearSubstitute();
+        _client.ClearCalls();
 
-        var response = Substitute.For<IApiResponse<Languages>>();
+        using var response = IApiResponse<Languages>.Mock();
         response.IsSuccessStatusCode.Returns(true);
         response.Content.Returns(new Languages { LangCodes = new Dictionary<string, Language>() });
 
-        _client.GetLanguagesAsync(TestContext.Current.CancellationToken).Returns(response);
+        _client.GetLanguagesAsync(cancellationToken).Returns(response.Object);
 
-        // Create a new instance of the SUT as the constructor has already called InitializeSupportedLanguagesAsync on the class _sut.
-        var sut = new AzureTranslatorProvider(_client, _instrumentation, _logger);
+        var sut = new AzureTranslatorProvider(_client.Object, _instrumentation, _logger);
 
         // Act & Assert
-        await sut
-            .Awaiting(x => x.InitializeSupportedLanguagesAsync(TestContext.Current.CancellationToken))
-            .Should()
-            .ThrowAsync<InvalidOperationException>()
-            .WithMessage("Languages endpoint returned no language codes.");
+        await Assert.That(() => sut.InitializeSupportedLanguagesAsync(cancellationToken))
+            .Throws<InvalidOperationException>()
+            .WithMessage("Languages endpoint returned no language codes.", StringComparison.Ordinal);
 
-        await _client.Received(1).GetLanguagesAsync(TestContext.Current.CancellationToken);
+        _client.GetLanguagesAsync(cancellationToken).WasCalled(Times.Once);
     }
 
-    [Fact]
-    public async Task TranslateByCountryAsync_TextExceedsCharacterLimit_ReturnsProviderFailure()
+    [Test]
+    public async Task TranslateByCountryAsync_TextExceedsCharacterLimit_ReturnsProviderFailure(CancellationToken cancellationToken)
     {
         // Arrange
         var text = new string('a', AzureTranslatorProvider.TextCharacterLimit + 1);
 
         // Act & Assert
-        var outcome = await _sut.TranslateByCountryAsync(_country, text, TestContext.Current.CancellationToken);
-        outcome.Value.Should().BeOfType<ProviderFailure>().Which.Reason.Should().Contain("can't exceed");
+        var outcome = await _sut.TranslateByCountryAsync(_country, text, cancellationToken);
+        var failure = await Assert.That(outcome.Value).IsTypeOf<ProviderFailure>();
+        await Assert.That(failure!.Reason).Contains("can't exceed");
 
-        await _client
-            .DidNotReceiveWithAnyArgs()
-            .TranslateAsync(default!, default!, TestContext.Current.CancellationToken);
+        _client
+            .TranslateAsync(AnyArgs()).WasNeverCalled();
     }
 
-    [Theory]
-    [InlineData(HttpStatusCode.Unauthorized)]
-    [InlineData(HttpStatusCode.Forbidden)]
-    [InlineData(HttpStatusCode.TooManyRequests)]
-    [InlineData(HttpStatusCode.InternalServerError)]
-    [InlineData(HttpStatusCode.ServiceUnavailable)]
+    [Test]
+    [Arguments(HttpStatusCode.Unauthorized)]
+    [Arguments(HttpStatusCode.Forbidden)]
+    [Arguments(HttpStatusCode.TooManyRequests)]
+    [Arguments(HttpStatusCode.InternalServerError)]
+    [Arguments(HttpStatusCode.ServiceUnavailable)]
     public async Task TranslateByCountryAsync_UnsuccessfulStatusCode_ReturnsProviderFailure(
-        HttpStatusCode statusCode)
+        HttpStatusCode statusCode,
+        CancellationToken cancellationToken)
     {
         // Arrange
         const string text = "test";
 
-        var response = Substitute.For<IApiResponse<IList<TranslateResult>>>();
+        using var response = IApiResponse<IList<TranslateResult>>.Mock();
         response.IsSuccessStatusCode.Returns(false);
         response.StatusCode.Returns(statusCode);
 
-        _client.TranslateAsync(default!, default!, TestContext.Current.CancellationToken).ReturnsForAnyArgs(response);
+        _client.TranslateAsync(AnyArgs()).Returns(response.Object);
 
         // Act & Assert
-        var outcome = await _sut.TranslateByCountryAsync(_country, text, TestContext.Current.CancellationToken);
-        outcome.Value.Should().BeOfType<ProviderFailure>().Which.StatusCode.Should().Be(statusCode);
+        var outcome = await _sut.TranslateByCountryAsync(_country, text, cancellationToken);
+        var failure = await Assert.That(outcome.Value).IsTypeOf<ProviderFailure>();
+        await Assert.That(failure!.StatusCode).IsEqualTo(statusCode);
 
-        await _client.ReceivedWithAnyArgs(1).TranslateAsync(default!, default!, TestContext.Current.CancellationToken);
+        _client.TranslateAsync(AnyArgs()).WasCalled(Times.Once);
     }
 
-    [Fact]
-    public async Task TranslateByCountryAsync_NoTranslations_ReturnsProviderFailure()
+    [Test]
+    public async Task TranslateByCountryAsync_NoTranslations_ReturnsProviderFailure(CancellationToken cancellationToken)
     {
         // Arrange
         const string text = "test";
 
-        var response = Substitute.For<IApiResponse<IList<TranslateResult>>>();
+        using var response = IApiResponse<IList<TranslateResult>>.Mock();
         response.IsSuccessStatusCode.Returns(true);
         response.Content.Returns(
         [
@@ -226,26 +224,28 @@ public sealed class AzureTranslatorProviderTests : IAsyncLifetime
             },
         ]);
 
-        _client.TranslateAsync(default!, default!, TestContext.Current.CancellationToken).ReturnsForAnyArgs(response);
+        _client.TranslateAsync(AnyArgs()).Returns(response.Object);
 
         // Act & Assert
-        var outcome = await _sut.TranslateByCountryAsync(_country, text, TestContext.Current.CancellationToken);
-        outcome.Value.Should().BeOfType<ProviderFailure>().Which.Reason.Should().Be("No translation returned.");
+        var outcome = await _sut.TranslateByCountryAsync(_country, text, cancellationToken);
+        var failure = await Assert.That(outcome.Value).IsTypeOf<ProviderFailure>();
+        await Assert.That(failure!.Reason).IsEqualTo("No translation returned.");
 
-        await _client.ReceivedWithAnyArgs(1).TranslateAsync(default!, default!, TestContext.Current.CancellationToken);
+        _client.TranslateAsync(AnyArgs()).WasCalled(Times.Once);
     }
 
-    [Fact]
-    public async Task TranslateByCountryAsync_TransportException_ReturnsProviderFailure()
+    [Test]
+    public async Task TranslateByCountryAsync_TransportException_ReturnsProviderFailure(CancellationToken cancellationToken)
     {
         // Arrange
         var error = new HttpRequestException("Translation endpoint unreachable.");
-        _client.TranslateAsync(default!, default!, TestContext.Current.CancellationToken).ThrowsAsyncForAnyArgs(error);
+        _client.TranslateAsync(AnyArgs()).Throws(error);
 
         // Act
-        var outcome = await _sut.TranslateByCountryAsync(_country, "test", TestContext.Current.CancellationToken);
+        var outcome = await _sut.TranslateByCountryAsync(_country, "test", cancellationToken);
 
         // Assert
-        outcome.Value.Should().BeOfType<ProviderFailure>().Which.Cause.Should().BeSameAs(error);
+        var failure = await Assert.That(outcome.Value).IsTypeOf<ProviderFailure>();
+        await Assert.That(failure!.Cause).IsSameReferenceAs(error);
     }
 }

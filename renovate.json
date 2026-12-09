@@ -25,6 +25,20 @@
             ],
             "internalChecksFilter": "strict",
             "minimumReleaseAge": "3 days"
+        },
+        {
+            "description": "TUnit releases almost daily: one grouped PR a week",
+            "matchDatasources": [
+                "nuget"
+            ],
+            "matchPackageNames": [
+                "TUnit",
+                "TUnit.**"
+            ],
+            "groupName": "TUnit",
+            "schedule": [
+                "before 6am on monday"
+            ]
         }
     ]
 }

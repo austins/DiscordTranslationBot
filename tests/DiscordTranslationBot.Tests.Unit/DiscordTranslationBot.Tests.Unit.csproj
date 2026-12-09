@@ -5,21 +5,10 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="AwesomeAssertions" Version="9.6.0"/>
-        <PackageReference Include="AwesomeAssertions.Analyzers" Version="9.0.8">
-            <PrivateAssets>all</PrivateAssets>
-            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-        </PackageReference>
-        <PackageReference Include="NSubstitute" Version="6.2.0"/>
-        <PackageReference Include="NSubstitute.Analyzers.CSharp" Version="1.0.17">
-            <PrivateAssets>all</PrivateAssets>
-            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-        </PackageReference>
-        <PackageReference Include="xunit.analyzers" Version="2.4.0">
-            <PrivateAssets>all</PrivateAssets>
-            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-        </PackageReference>
-        <PackageReference Include="xunit.v3.core" Version="4.0.4"/>
+        <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.0.1"/>
+        <PackageReference Include="TUnit" Version="1.90.6"/>
+        <PackageReference Include="TUnit.Mocks" Version="1.90.6"/>
+        <PackageReference Include="TUnit.Mocks.Logging" Version="1.90.6"/>
     </ItemGroup>
 
     <ItemGroup>
@@ -27,12 +16,7 @@
     </ItemGroup>
 
     <ItemGroup>
-        <Using Include="AwesomeAssertions"/>
         <Using Include="Microsoft.Extensions.Logging"/>
-        <Using Include="NSubstitute"/>
-        <Using Include="NSubstitute.ClearExtensions"/>
-        <Using Include="NSubstitute.ExceptionExtensions"/>
-        <Using Include="NSubstitute.Extensions"/>
-        <Using Include="Xunit"/>
+        <Using Include="TUnit.Mocks.Logging"/>
     </ItemGroup>
 </Project>

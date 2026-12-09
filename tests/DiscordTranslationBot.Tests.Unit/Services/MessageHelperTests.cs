@@ -4,30 +4,32 @@ using DiscordTranslationBot.Services;
 
 namespace DiscordTranslationBot.Tests.Unit.Services;
 
-public sealed class MessageHelperTests
+internal sealed class MessageHelperTests
 {
     private const string MessageJumpUrl = "https://discord.com/channels/4/3/1";
 
     private readonly MessageHelper _sut = new();
 
-    [Theory]
-    [InlineData(null, null)]
-    [InlineData(1UL, null)]
-    [InlineData(1UL, "en-US")]
-    public void BuildTranslationReplyWithReference_ReturnsExpected(
+    [Test]
+    [Arguments(null, null)]
+    [Arguments(1UL, null)]
+    [Arguments(1UL, "en-US")]
+    public async Task BuildTranslationReplyWithReference_ReturnsExpected(
         ulong? interactionUserId,
         string? detectedLanguageCode)
     {
         // Arrange
-        var message = Substitute.For<IMessage>();
+        var message = IMessage.Mock();
         message.Id.Returns(1UL);
         const ulong authorId = 2UL;
-        message.Author.Id.Returns(authorId);
+        var author = IUser.Mock();
+        author.Id.Returns(authorId);
+        message.Author.Returns(author.Object);
 
-        var channel = Substitute.For<ITextChannel>();
+        var channel = ITextChannel.Mock();
         channel.Id.Returns(3UL);
         channel.GuildId.Returns(4UL);
-        message.Channel.Returns(channel);
+        message.Channel.Returns(channel.Object);
 
         var translationResult = new TranslationResult
         {
@@ -49,26 +51,28 @@ public sealed class MessageHelperTests
         expected += $" to *{translationResult.TargetLanguageName}*:\n>>> {translationResult.TranslatedText}";
 
         // Act
-        var result = _sut.BuildTranslationReplyWithReference(message, translationResult, interactionUserId);
+        var result = _sut.BuildTranslationReplyWithReference(message.Object, translationResult, interactionUserId);
 
         // Assert
-        result.Should().Be(expected);
+        await Assert.That(result).IsEqualTo(expected);
     }
 
-    [Fact]
-    public void BuildTranslationReplyWithReference_SameUser_ReturnsExpected()
+    [Test]
+    public async Task BuildTranslationReplyWithReference_SameUser_ReturnsExpected()
     {
         // Arrange
-        var message = Substitute.For<IMessage>();
+        var message = IMessage.Mock();
         message.Id.Returns(1UL);
 
         const ulong interactionUserId = 2UL;
-        message.Author.Id.Returns(interactionUserId);
+        var author = IUser.Mock();
+        author.Id.Returns(interactionUserId);
+        message.Author.Returns(author.Object);
 
-        var channel = Substitute.For<ITextChannel>();
+        var channel = ITextChannel.Mock();
         channel.Id.Returns(3UL);
         channel.GuildId.Returns(4UL);
-        message.Channel.Returns(channel);
+        message.Channel.Returns(channel.Object);
 
         var translationResult = new TranslationResult
         {
@@ -83,9 +87,9 @@ public sealed class MessageHelperTests
             $"<@{interactionUserId}> translated {MessageJumpUrl} from *{translationResult.DetectedLanguageName}* to *{translationResult.TargetLanguageName}*:\n>>> {translationResult.TranslatedText}";
 
         // Act
-        var result = _sut.BuildTranslationReplyWithReference(message, translationResult, interactionUserId);
+        var result = _sut.BuildTranslationReplyWithReference(message.Object, translationResult, interactionUserId);
 
         // Assert
-        result.Should().Be(expected);
+        await Assert.That(result).IsEqualTo(expected);
     }
 }

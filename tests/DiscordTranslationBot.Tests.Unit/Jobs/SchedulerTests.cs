@@ -1,137 +1,119 @@
 using DiscordTranslationBot.Jobs;
 using Mediator;
+using Microsoft.Extensions.Time.Testing;
 
 namespace DiscordTranslationBot.Tests.Unit.Jobs;
 
-public sealed class SchedulerTests
+internal sealed class SchedulerTests
 {
     private readonly Scheduler _sut;
-    private readonly TimeProvider _timeProvider;
+    private readonly FakeTimeProvider _timeProvider = new();
 
     public SchedulerTests()
     {
-        _timeProvider = Substitute.For<TimeProvider>();
-
-        _sut = new Scheduler(Substitute.For<ISender>(), _timeProvider, new LoggerFake<Scheduler>());
+        _sut = new Scheduler(ISender.Mock().Object, _timeProvider, Mock.Logger<Scheduler>());
     }
 
-    [Fact]
-    public async Task ScheduleAsync_CommandWithExecuteAt_Success()
+    [Test]
+    public async Task ScheduleAsync_CommandWithExecuteAt_Success(CancellationToken cancellationToken)
     {
         // Arrange
-        _timeProvider.GetUtcNow().Returns(DateTimeOffset.MinValue);
-
-        var command = Substitute.For<ICommand>();
-        var executeAt = DateTimeOffset.MinValue.AddDays(2);
+        var command = ICommand.Mock().Object;
+        var executeAt = _timeProvider.GetUtcNow().AddDays(2);
 
         // Act
-        await _sut.ScheduleAsync(command, executeAt, TestContext.Current.CancellationToken);
+        await _sut.ScheduleAsync(command, executeAt, cancellationToken);
 
         // Assert
-        _sut.Count.Should().Be(1);
+        await Assert.That(_sut.Count).IsEqualTo(1);
     }
 
-    [Theory]
-    [InlineData(0)]
-    [InlineData(-1)]
-    public async Task ScheduleAsync_CommandWithExecuteAt_ThrowsIfInvalidTime(int seconds)
+    [Test]
+    [Arguments(0)]
+    [Arguments(-1)]
+    public async Task ScheduleAsync_CommandWithExecuteAt_ThrowsIfInvalidTime(int seconds, CancellationToken cancellationToken)
     {
         // Arrange
-        _timeProvider.GetUtcNow().Returns(DateTimeOffset.MaxValue);
-
-        var command = Substitute.For<ICommand>();
-        var executeAt = DateTimeOffset.MaxValue.AddSeconds(seconds);
+        var command = ICommand.Mock().Object;
+        var executeAt = _timeProvider.GetUtcNow().AddSeconds(seconds);
 
         // Act + Assert
-        await _sut
-            .Awaiting(x => x.ScheduleAsync(command, executeAt, TestContext.Current.CancellationToken))
-            .Should()
-            .ThrowAsync<InvalidOperationException>();
+        await Assert.That(async () => await _sut.ScheduleAsync(command, executeAt, cancellationToken))
+            .Throws<InvalidOperationException>();
     }
 
-    [Fact]
-    public async Task ScheduleAsync_CommandWithExecutionDelay_Success()
+    [Test]
+    public async Task ScheduleAsync_CommandWithExecutionDelay_Success(CancellationToken cancellationToken)
     {
         // Arrange
-        _timeProvider.GetUtcNow().Returns(DateTimeOffset.MinValue);
-
-        var command = Substitute.For<ICommand>();
+        var command = ICommand.Mock().Object;
         var executionDelay = TimeSpan.FromHours(2);
 
         // Act
-        await _sut.ScheduleAsync(command, executionDelay, TestContext.Current.CancellationToken);
+        await _sut.ScheduleAsync(command, executionDelay, cancellationToken);
 
         // Assert
-        _sut.Count.Should().Be(1);
+        await Assert.That(_sut.Count).IsEqualTo(1);
     }
 
-    [Theory]
-    [InlineData(0)]
-    [InlineData(-1)]
-    public async Task ScheduleAsync_CommandWithExecutionDelay_ThrowsIfInvalidTime(int seconds)
+    [Test]
+    [Arguments(0)]
+    [Arguments(-1)]
+    public async Task ScheduleAsync_CommandWithExecutionDelay_ThrowsIfInvalidTime(int seconds, CancellationToken cancellationToken)
     {
         // Arrange
-        _timeProvider.GetUtcNow().Returns(DateTimeOffset.MaxValue);
-
-        var command = Substitute.For<ICommand>();
+        var command = ICommand.Mock().Object;
         var executeAt = TimeSpan.FromSeconds(seconds);
 
         // Act + Assert
-        await _sut
-            .Awaiting(x => x.ScheduleAsync(command, executeAt, TestContext.Current.CancellationToken))
-            .Should()
-            .ThrowAsync<InvalidOperationException>();
+        await Assert.That(async () => await _sut.ScheduleAsync(command, executeAt, cancellationToken))
+            .Throws<InvalidOperationException>();
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task GetNextJobDueAsync_Success(bool hasTaskScheduled)
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task GetNextJobDueAsync_Success(bool hasTaskScheduled, CancellationToken cancellationToken)
     {
         // Arrange
-        var executeAt1 = DateTimeOffset.MinValue.AddDays(2);
-        var executeAt2 = DateTimeOffset.MinValue.AddDays(3);
+        var executeAt1 = _timeProvider.GetUtcNow().AddDays(2);
+        var executeAt2 = _timeProvider.GetUtcNow().AddDays(3);
 
         if (hasTaskScheduled)
         {
-            // Allow command to be scheduled.
-            _timeProvider.GetUtcNow().Returns(DateTimeOffset.MinValue);
+            var command1 = ICommand.Mock().Object;
+            await _sut.ScheduleAsync(command1, executeAt1, cancellationToken);
 
-            var command1 = Substitute.For<ICommand>();
-            await _sut.ScheduleAsync(command1, executeAt1, TestContext.Current.CancellationToken);
-
-            var command2 = Substitute.For<ICommand>();
-            await _sut.ScheduleAsync(command2, executeAt2, TestContext.Current.CancellationToken);
+            var command2 = ICommand.Mock().Object;
+            await _sut.ScheduleAsync(command2, executeAt2, cancellationToken);
         }
 
-        // Modify time so task is returned.
-        _timeProvider.GetUtcNow().Returns(DateTimeOffset.MaxValue);
-
+        _timeProvider.Advance(TimeSpan.FromDays(3));
         var countBeforeGet = _sut.Count;
 
         // Act
-        var job1 = await _sut.GetNextJobDueAsync(TestContext.Current.CancellationToken);
-        var job2 = await _sut.GetNextJobDueAsync(TestContext.Current.CancellationToken);
+        var job1 = await _sut.GetNextJobDueAsync(cancellationToken);
+        var job2 = await _sut.GetNextJobDueAsync(cancellationToken);
 
         // Assert
         if (hasTaskScheduled)
         {
-            job1.Should().NotBeNull();
-            job1.ExecuteAt.Should().Be(executeAt1);
+            await Assert.That(job1).IsNotNull();
+            await Assert.That(job1!.ExecuteAt).IsEqualTo(executeAt1);
 
-            job2.Should().NotBeNull();
-            job2.ExecuteAt.Should().Be(executeAt2);
+            await Assert.That(job2).IsNotNull();
+            await Assert.That(job2!.ExecuteAt).IsEqualTo(executeAt2);
 
-            countBeforeGet.Should().Be(2);
+            await Assert.That(countBeforeGet).IsEqualTo(2);
         }
         else
         {
-            job1.Should().BeNull();
-            job2.Should().BeNull();
+            await Assert.That(job1).IsNull();
+            await Assert.That(job2).IsNull();
 
-            countBeforeGet.Should().Be(0);
+            await Assert.That(countBeforeGet).IsEqualTo(0);
         }
 
-        _sut.Count.Should().Be(0);
+        await Assert.That(_sut.Count).IsEqualTo(0);
     }
 }

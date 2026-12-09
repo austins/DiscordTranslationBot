@@ -4,24 +4,24 @@ using DiscordTranslationBot.Notifications.Events;
 
 namespace DiscordTranslationBot.Tests.Unit.Notifications.Events;
 
-public sealed class JoinedGuildNotificationTests
+internal sealed class JoinedGuildNotificationTests
 {
-    [Fact]
-    public void Valid_Validates_WithNoErrors()
+    [Test]
+    public async Task Valid_Validates_WithNoErrors()
     {
         // Arrange
-        var notification = new JoinedGuildNotification { Guild = Substitute.For<IGuild>() };
+        var notification = new JoinedGuildNotification { Guild = IGuild.Mock() };
 
         // Act
         var isValid = notification.TryValidate(out var validationResults);
 
         // Assert
-        isValid.Should().BeTrue();
-        validationResults.Should().BeEmpty();
+        await Assert.That(isValid).IsTrue();
+        await Assert.That(validationResults).IsEmpty();
     }
 
-    [Fact]
-    public void Invalid_Guild_Validates_WithErrors()
+    [Test]
+    public async Task Invalid_Guild_Validates_WithErrors()
     {
         // Arrange
         var notification = new JoinedGuildNotification { Guild = null! };
@@ -30,9 +30,9 @@ public sealed class JoinedGuildNotificationTests
         var isValid = notification.TryValidate(out var validationResults);
 
         // Assert
-        isValid.Should().BeFalse();
+        await Assert.That(isValid).IsFalse();
 
-        validationResults.Should().ContainSingle();
-        validationResults[0].MemberNames.Should().ContainSingle().Which.Should().Be(nameof(notification.Guild));
+        await Assert.That(validationResults).HasSingleItem();
+        await Assert.That(validationResults[0].MemberNames).HasSingleItem().Item.IsEqualTo(nameof(notification.Guild));
     }
 }

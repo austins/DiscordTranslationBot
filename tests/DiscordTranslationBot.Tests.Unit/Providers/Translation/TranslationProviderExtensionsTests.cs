@@ -3,10 +3,10 @@ using DiscordTranslationBot.Providers.Translation.AzureTranslator.Models;
 
 namespace DiscordTranslationBot.Tests.Unit.Providers.Translation;
 
-public sealed class TranslationProviderExtensionsTests
+internal sealed class TranslationProviderExtensionsTests
 {
-    [Fact]
-    public async Task RefitSettings_ContentSerializer_DeserializesResponseModels()
+    [Test]
+    public async Task RefitSettings_ContentSerializer_DeserializesResponseModels(CancellationToken cancellationToken)
     {
         // Arrange
         using var content = new StringContent("""{"translation":{"en":{"name":"English"}}}""");
@@ -14,10 +14,11 @@ public sealed class TranslationProviderExtensionsTests
         // Act
         var languages = await TranslationProviderExtensions.RefitSettings.ContentSerializer.FromHttpContentAsync<Languages>(
             content,
-            TestContext.Current.CancellationToken);
+            cancellationToken);
 
         // Assert
-        languages.Should().NotBeNull();
-        languages.LangCodes.Should().ContainKey("en").WhoseValue.Name.Should().Be("English");
+        await Assert.That(languages).IsNotNull();
+        await Assert.That(languages!.LangCodes).ContainsKey("en");
+        await Assert.That(languages.LangCodes!["en"].Name).IsEqualTo("English");
     }
 }

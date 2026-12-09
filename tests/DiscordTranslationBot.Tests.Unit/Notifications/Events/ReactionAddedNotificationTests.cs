@@ -6,16 +6,16 @@ using Emoji = NeoSmart.Unicode.Emoji;
 
 namespace DiscordTranslationBot.Tests.Unit.Notifications.Events;
 
-public sealed class ReactionAddedNotificationTests
+internal sealed class ReactionAddedNotificationTests
 {
-    [Fact]
-    public void Valid_Validates_WithNoErrors()
+    [Test]
+    public async Task Valid_Validates_WithNoErrors()
     {
         // Arrange
         var notification = new ReactionAddedNotification
         {
-            Message = Substitute.For<IUserMessage>(),
-            Channel = Substitute.For<IMessageChannel>(),
+            Message = IUserMessage.Mock(),
+            Channel = IMessageChannel.Mock(),
             ReactionInfo = new ReactionInfo
             {
                 UserId = 1UL,
@@ -27,12 +27,12 @@ public sealed class ReactionAddedNotificationTests
         var isValid = notification.TryValidate(out var validationResults);
 
         // Assert
-        isValid.Should().BeTrue();
-        validationResults.Should().BeEmpty();
+        await Assert.That(isValid).IsTrue();
+        await Assert.That(validationResults).IsEmpty();
     }
 
-    [Fact]
-    public void Invalid_Validates_WithErrors()
+    [Test]
+    public async Task Invalid_Validates_WithErrors()
     {
         // Arrange
         var notification = new ReactionAddedNotification
@@ -46,11 +46,12 @@ public sealed class ReactionAddedNotificationTests
         var isValid = notification.TryValidate(out var validationResults);
 
         // Assert
-        isValid.Should().BeFalse();
+        await Assert.That(isValid).IsFalse();
 
-        validationResults.Count.Should().Be(3);
-        validationResults.Should().ContainSingle(x => x.MemberNames.All(y => y == nameof(notification.Message)));
-        validationResults.Should().ContainSingle(x => x.MemberNames.All(y => y == nameof(notification.Channel)));
-        validationResults.Should().ContainSingle(x => x.MemberNames.All(y => y == nameof(notification.ReactionInfo)));
+        await Assert.That(validationResults)
+            .HasSingleItem(x => x.MemberNames.All(y => y == nameof(notification.Message)))
+            .And.HasSingleItem(x => x.MemberNames.All(y => y == nameof(notification.Channel)))
+            .And.HasSingleItem(x => x.MemberNames.All(y => y == nameof(notification.ReactionInfo)))
+            .And.Count().IsEqualTo(3);
     }
 }

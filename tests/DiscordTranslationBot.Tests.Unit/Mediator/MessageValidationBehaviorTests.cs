@@ -4,28 +4,26 @@ using System.ComponentModel.DataAnnotations;
 
 namespace DiscordTranslationBot.Tests.Unit.Mediator;
 
-public sealed class MessageValidationBehaviorTests
+internal sealed class MessageValidationBehaviorTests
 {
     private readonly MessageValidationBehavior<IMessage, bool> _sut = new();
 
-    [Fact]
-    public async Task Handle_ValidMessage_NotValidatable_Success()
+    [Test]
+    public async Task Handle_ValidMessage_NotValidatable_Success(CancellationToken cancellationToken)
     {
         // Arrange
-        var message = Substitute.For<IMessage>();
+        var message = IMessage.Mock();
 
         // Act & Assert
-        await _sut
-            .Awaiting(x => x.Handle(
-                message,
+        await Assert.That(async () => await _sut.Handle(
+                message.Object,
                 (_, _) => ValueTask.FromResult(true),
-                TestContext.Current.CancellationToken))
-            .Should()
-            .NotThrowAsync();
+                cancellationToken))
+            .ThrowsNothing();
     }
 
-    [Fact]
-    public async Task Handle_ValidMessage_Success()
+    [Test]
+    public async Task Handle_ValidMessage_Success(CancellationToken cancellationToken)
     {
         // Arrange
         var message = new MessageFake
@@ -35,17 +33,15 @@ public sealed class MessageValidationBehaviorTests
         };
 
         // Act & Assert
-        await _sut
-            .Awaiting(x => x.Handle(
+        await Assert.That(async () => await _sut.Handle(
                 message,
                 (_, _) => ValueTask.FromResult(true),
-                TestContext.Current.CancellationToken))
-            .Should()
-            .NotThrowAsync();
+                cancellationToken))
+            .ThrowsNothing();
     }
 
-    [Fact]
-    public async Task Handle_InvalidMessage_Throws()
+    [Test]
+    public async Task Handle_InvalidMessage_Throws(CancellationToken cancellationToken)
     {
         // Arrange
         var message = new MessageFake
@@ -55,21 +51,15 @@ public sealed class MessageValidationBehaviorTests
         };
 
         // Act & Assert
-        (await _sut
-                .Awaiting(x => x.Handle(
-                    message,
-                    (_, _) => ValueTask.FromResult(true),
-                    TestContext.Current.CancellationToken))
-                .Should()
-                .ThrowAsync<MessageValidationException>())
-            .Which
-            .ValidationResults
-            .Should()
-            .HaveCount(2)
-            .And
-            .ContainSingle(x => x.MemberNames.Contains(nameof(message.Name)))
-            .And
-            .ContainSingle(x => x.MemberNames.Contains(nameof(message.Value)));
+        var exception = await Assert.That(async () => await _sut.Handle(
+                message,
+                (_, _) => ValueTask.FromResult(true),
+                cancellationToken))
+            .Throws<MessageValidationException>();
+        await Assert.That(exception!.ValidationResults)
+            .HasSingleItem(x => x.MemberNames.Contains(nameof(message.Name)))
+            .And.HasSingleItem(x => x.MemberNames.Contains(nameof(message.Value)))
+            .And.Count().IsEqualTo(2);
     }
 
     private sealed class MessageFake : IMessage

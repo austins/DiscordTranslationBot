@@ -8,16 +8,16 @@ using System.Diagnostics.Metrics;
 
 namespace DiscordTranslationBot.Tests.Unit.Providers.Translation;
 
-public sealed class TranslationProviderBaseTests : IDisposable
+internal sealed class TranslationProviderBaseTests : IDisposable
 {
     private readonly Instrumentation _instrumentation;
     private readonly TranslationProviderFake _sut;
 
     public TranslationProviderBaseTests()
     {
-        var environment = Substitute.For<IHostEnvironment>();
+        var environment = IHostEnvironment.Mock();
         environment.ApplicationName.Returns("Test");
-        _instrumentation = new Instrumentation(environment);
+        _instrumentation = new Instrumentation(environment.Object);
 
         _sut = new TranslationProviderFake(_instrumentation);
     }
@@ -27,10 +27,10 @@ public sealed class TranslationProviderBaseTests : IDisposable
         _instrumentation.Dispose();
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task TranslateAsync_RecordsTranslationCharactersOnlyOnSuccess(bool success)
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task TranslateAsync_RecordsTranslationCharactersOnlyOnSuccess(bool success, CancellationToken cancellationToken)
     {
         // Arrange
         var measurements = new List<(long Value, object? Provider)>();
@@ -54,22 +54,22 @@ public sealed class TranslationProviderBaseTests : IDisposable
             ? new TranslationOutcome(new TranslationResult { TargetLanguageCode = "fr", TranslatedText = "bonjour" })
             : new TranslationOutcome(new ProviderFailure("No translation returned."));
         var outcome = await _sut.TranslateAsync(
-            new SupportedLanguage("fr", "French"), "hello", TestContext.Current.CancellationToken);
+            new SupportedLanguage("fr", "French"), "hello", cancellationToken);
 
         // Assert
-        outcome.Should().Be(_sut.Outcome);
+        await Assert.That(outcome).IsEqualTo(_sut.Outcome);
         if (success)
         {
-            measurements.Should().ContainSingle().Which.Should().Be((5L, nameof(TranslationProviderFake)));
+            await Assert.That(measurements).HasSingleItem().Item.IsEqualTo((5L, nameof(TranslationProviderFake)));
         }
         else
         {
-            measurements.Should().BeEmpty();
+            await Assert.That(measurements).IsEmpty();
         }
     }
 
-    [Fact]
-    public async Task TranslateAsync_CoreThrows_ReturnsProviderFailureWithCause()
+    [Test]
+    public async Task TranslateAsync_CoreThrows_ReturnsProviderFailureWithCause(CancellationToken cancellationToken)
     {
         // Arrange
         var error = new InvalidOperationException("Unexpected.");
@@ -79,14 +79,15 @@ public sealed class TranslationProviderBaseTests : IDisposable
         var outcome = await _sut.TranslateAsync(
             new SupportedLanguage("fr", "French"),
             "hello",
-            TestContext.Current.CancellationToken);
+            cancellationToken);
 
         // Assert
-        outcome.Value.Should().BeOfType<ProviderFailure>().Which.Cause.Should().BeSameAs(error);
+        var failure = await Assert.That(outcome.Value).IsTypeOf<ProviderFailure>();
+        await Assert.That(failure!.Cause).IsSameReferenceAs(error);
     }
 
-    [Fact]
-    public async Task TranslateByCountryAsync_LanguageNotFound_ReturnsUnsupportedTargetLanguage()
+    [Test]
+    public async Task TranslateByCountryAsync_LanguageNotFound_ReturnsUnsupportedTargetLanguage(CancellationToken cancellationToken)
     {
         // Arrange
         var country = new Country(Emoji.FlagUnitedStates, ["unsupported-lang-code"]);
@@ -94,14 +95,14 @@ public sealed class TranslationProviderBaseTests : IDisposable
         const string text = "test";
 
         // Act
-        var outcome = await _sut.TranslateByCountryAsync(country, text, TestContext.Current.CancellationToken);
+        var outcome = await _sut.TranslateByCountryAsync(country, text, cancellationToken);
 
         // Assert
-        outcome.Value.Should().Be(new UnsupportedTargetLanguage(nameof(TranslationProviderFake)));
+        await Assert.That(outcome.Value).IsEqualTo(new UnsupportedTargetLanguage(nameof(TranslationProviderFake)));
     }
 
     private sealed class TranslationProviderFake(Instrumentation instrumentation)
-        : TranslationProviderBase(instrumentation, new LoggerFake<TranslationProviderFake>())
+        : TranslationProviderBase(instrumentation, Mock.Logger<TranslationProviderFake>())
     {
         public TranslationOutcome Outcome { get; set; }
 

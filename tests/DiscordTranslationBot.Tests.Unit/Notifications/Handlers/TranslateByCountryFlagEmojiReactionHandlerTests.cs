@@ -12,7 +12,7 @@ using Emoji = NeoSmart.Unicode.Emoji;
 
 namespace DiscordTranslationBot.Tests.Unit.Notifications.Handlers;
 
-public sealed class TranslateByCountryFlagEmojiReactionHandlerTests
+internal sealed class TranslateByCountryFlagEmojiReactionHandlerTests : IDisposable
 {
     private const string ReplyText = "test";
     private const ulong BotUserId = 1UL;
@@ -30,47 +30,46 @@ public sealed class TranslateByCountryFlagEmojiReactionHandlerTests
                                               __test__
                                               """;
 
-    private readonly ITranslationProviderFactory _translationProviderFactory;
-    private readonly IMessageChannel _channel;
-    private readonly IUserMessage _message;
+    private readonly IDiscordClientMock _client;
+    private readonly ITranslationProviderFactoryMock _translationProviderFactory;
+    private readonly IUserMessageMock _message;
+    private readonly IUserMock _author;
     private readonly ReactionAddedNotification _notification;
-    private readonly ISender _sender;
-    private readonly ITranslationRateLimiter _rateLimiter;
+    private readonly ISenderMock _sender;
+    private readonly ITranslationRateLimiterMock _rateLimiter;
 
     private readonly TranslateByCountryFlagEmojiReactionHandler _sut;
 
     public TranslateByCountryFlagEmojiReactionHandlerTests()
     {
-        _translationProviderFactory = Substitute.For<ITranslationProviderFactory>();
+        _translationProviderFactory = ITranslationProviderFactory.Mock();
 
-        var client = Substitute.For<IDiscordClient>();
-        client.CurrentUser.Id.Returns(BotUserId);
+        _client = IDiscordClient.Mock();
+        var currentUser = ISelfUser.Mock();
+        currentUser.Id.Returns(BotUserId);
+        _client.CurrentUser.Returns(currentUser.Object);
 
-        _message = Substitute.For<IUserMessage>();
+        _author = IUser.Mock();
+        _author.Id.Returns(MessageUserId);
+        _message = IUserMessage.Mock();
         _message.Id.Returns(1UL);
-        _message.Author.Id.Returns(MessageUserId);
+        _message.Author.Returns(_author.Object);
         _message.Content.Returns(Content);
 
-        _message
-            .RemoveReactionAsync(Arg.Any<IEmote>(), Arg.Any<ulong>(), Arg.Any<RequestOptions>())
-            .Returns(Task.CompletedTask);
+        var channel = IMessageChannel.Mock();
+        _message.Channel.Returns(channel.Object);
 
-        _channel = Substitute.For<IMessageChannel, IGuildChannel>();
-        _channel.EnterTypingState().ReturnsForAnyArgs(Substitute.For<IDisposable>());
-        _message.Channel.Returns(_channel);
-        ((IGuildChannel)_channel).Guild.Id.Returns(1UL);
+        _sender = ISender.Mock();
 
-        _sender = Substitute.For<ISender>();
-
-        var messageHelper = Substitute.For<IMessageHelper>();
+        var messageHelper = IMessageHelper.Mock();
         messageHelper
-            .BuildTranslationReplyWithReference(_message, Arg.Any<TranslationResult>(), Arg.Any<ulong?>())
+            .BuildTranslationReplyWithReference(Is<global::Discord.IMessage>(_message.Object), Any(), Any())
             .Returns(ReplyText);
 
         _notification = new ReactionAddedNotification
         {
-            Message = _message,
-            Channel = _channel,
+            Message = _message.Object,
+            Channel = channel.Object,
             ReactionInfo = new ReactionInfo
             {
                 UserId = 1UL,
@@ -78,26 +77,32 @@ public sealed class TranslateByCountryFlagEmojiReactionHandlerTests
             },
         };
 
-        _rateLimiter = Substitute.For<ITranslationRateLimiter>();
-        _rateLimiter.TryAcquire(Arg.Any<ulong>()).Returns(true);
+        _rateLimiter = ITranslationRateLimiter.Mock();
+        _rateLimiter.TryAcquire(Any()).Returns(true);
 
         _sut = new TranslateByCountryFlagEmojiReactionHandler(
-            client,
-            _translationProviderFactory,
-            _sender,
-            messageHelper,
-            _rateLimiter,
-            new LoggerFake<TranslateByCountryFlagEmojiReactionHandler>());
+            _client.Object,
+            _translationProviderFactory.Object,
+            _sender.Object,
+            messageHelper.Object,
+            _rateLimiter.Object,
+            Mock.Logger<TranslateByCountryFlagEmojiReactionHandler>());
     }
 
-    [Fact]
-    public async Task Handle_TranslateByCountryFlagEmojiReaction_Returns_WhenReactionIsFromBot()
+    public void Dispose()
+    {
+        ((IDisposable)_client).Dispose();
+    }
+
+    [Test]
+    public async Task Handle_TranslateByCountryFlagEmojiReaction_Returns_WhenReactionIsFromBot(
+        CancellationToken cancellationToken)
     {
         // Arrange
         var notification = new ReactionAddedNotification
         {
-            Message = _message,
-            Channel = _channel,
+            Message = _message.Object,
+            Channel = _notification.Channel,
             ReactionInfo = new ReactionInfo
             {
                 UserId = 1UL,
@@ -107,45 +112,37 @@ public sealed class TranslateByCountryFlagEmojiReactionHandlerTests
         };
 
         // Act
-        await _sut.Handle(notification, TestContext.Current.CancellationToken);
+        await _sut.Handle(notification, cancellationToken: cancellationToken);
 
         // Assert
-        _rateLimiter.DidNotReceiveWithAnyArgs().TryAcquire(default);
-
-        await _translationProviderFactory
-            .DidNotReceiveWithAnyArgs()
-            .TranslateAsync(default!, TestContext.Current.CancellationToken);
+        _rateLimiter.TryAcquire(Any()).WasNeverCalled();
+        _translationProviderFactory.TranslateAsync(AnyArgs()).WasNeverCalled();
     }
 
-    [Fact]
-    public async Task Handle_TranslateByCountryFlagEmojiReaction_Returns_WhenRateLimited()
+    [Test]
+    public async Task Handle_TranslateByCountryFlagEmojiReaction_Returns_WhenRateLimited(CancellationToken cancellationToken)
     {
         // Arrange
         _rateLimiter.TryAcquire(_notification.ReactionInfo.UserId).Returns(false);
 
         // Act
-        await _sut.Handle(_notification, TestContext.Current.CancellationToken);
+        await _sut.Handle(_notification, cancellationToken: cancellationToken);
 
         // Assert
-        await _translationProviderFactory
-            .DidNotReceiveWithAnyArgs()
-            .TranslateAsync(default!, TestContext.Current.CancellationToken);
-
-        await _sender.DidNotReceiveWithAnyArgs().Send(Arg.Any<SendTempReply>(), TestContext.Current.CancellationToken);
-
-        await _message
-            .DidNotReceive()
-            .RemoveReactionAsync(Arg.Any<IEmote>(), Arg.Any<ulong>(), Arg.Any<RequestOptions>());
+        _translationProviderFactory.TranslateAsync(AnyArgs()).WasNeverCalled();
+        _sender.Send<global::Mediator.Unit>(command: Any(), cancellationToken: Any()).WasNeverCalled();
+        _message.RemoveReactionAsync(Any(), userId: Any(), options: Any()).WasNeverCalled();
     }
 
-    [Fact]
-    public async Task Handle_ReactionAddedNotification_Returns_GetCountryByEmoji_NotASupportedCountryFlagEmoji()
+    [Test]
+    public async Task Handle_ReactionAddedNotification_Returns_GetCountryByEmoji_NotASupportedCountryFlagEmoji(
+        CancellationToken cancellationToken)
     {
         // Arrange
         var notification = new ReactionAddedNotification
         {
-            Message = _message,
-            Channel = _channel,
+            Message = _message.Object,
+            Channel = _notification.Channel,
             ReactionInfo = new ReactionInfo
             {
                 UserId = 1UL,
@@ -154,42 +151,35 @@ public sealed class TranslateByCountryFlagEmojiReactionHandlerTests
         };
 
         // Act
-        await _sut.Handle(notification, TestContext.Current.CancellationToken);
+        await _sut.Handle(notification, cancellationToken: cancellationToken);
 
         // Assert
-        await _message
-            .DidNotReceive()
-            .RemoveReactionAsync(Arg.Any<IEmote>(), Arg.Any<ulong>(), Arg.Any<RequestOptions>());
-
-        await _translationProviderFactory
-            .DidNotReceiveWithAnyArgs()
-            .TranslateAsync(default!, TestContext.Current.CancellationToken);
+        _message.RemoveReactionAsync(Any(), userId: Any(), options: Any()).WasNeverCalled();
+        _translationProviderFactory.TranslateAsync(AnyArgs()).WasNeverCalled();
     }
 
-    [Fact]
-    public async Task Handle_TranslateByCountryFlagEmojiReaction_Returns_WhenTranslatingBotMessage()
+    [Test]
+    public async Task Handle_TranslateByCountryFlagEmojiReaction_Returns_WhenTranslatingBotMessage(
+        CancellationToken cancellationToken)
     {
         // Arrange
-        _message.Author.Id.Returns(BotUserId);
+        _author.Id.Returns(BotUserId);
 
         // Act
-        await _sut.Handle(_notification, TestContext.Current.CancellationToken);
+        await _sut.Handle(_notification, cancellationToken: cancellationToken);
 
         // Assert
-        await _message.Received(1).RemoveReactionAsync(Arg.Any<IEmote>(), Arg.Any<ulong>(), Arg.Any<RequestOptions>());
-
-        await _translationProviderFactory
-            .DidNotReceiveWithAnyArgs()
-            .TranslateAsync(default!, TestContext.Current.CancellationToken);
+        _message.RemoveReactionAsync(Any(), userId: Any(), options: Any()).WasCalled(Times.Once);
+        _translationProviderFactory.TranslateAsync(AnyArgs()).WasNeverCalled();
     }
 
-    [Fact]
-    public async Task Handle_TranslateByCountryFlagEmojiReaction_Success()
+    [Test]
+    public async Task Handle_TranslateByCountryFlagEmojiReaction_Success(CancellationToken cancellationToken)
     {
         // Arrange
         _translationProviderFactory
-            .TranslateAsync(default!, TestContext.Current.CancellationToken)
-            .ReturnsForAnyArgs(
+            .TranslateAsync(AnyArgs())
+            .Returns(
                 new TranslationOutcome(new TranslationResult
                 {
                     DetectedLanguageCode = "en",
@@ -198,106 +188,93 @@ public sealed class TranslateByCountryFlagEmojiReactionHandlerTests
                 }));
 
         // Act
-        await _sut.Handle(_notification, TestContext.Current.CancellationToken);
+        await _sut.Handle(_notification, cancellationToken: cancellationToken);
 
         // Assert
-        await _translationProviderFactory
-            .ReceivedWithAnyArgs(1)
-            .TranslateAsync(default!, TestContext.Current.CancellationToken);
-        await _sender
-            .Received(1)
-            .Send(Arg.Is<SendTempReply>(x => x.Text == ReplyText), TestContext.Current.CancellationToken);
+        _translationProviderFactory.TranslateAsync(AnyArgs()).WasCalled(Times.Once);
+        VerifyTempReply(ReplyText, cancellationToken: cancellationToken);
     }
 
-    [Fact]
-    public async Task Handle_TranslateByCountryFlagEmojiReaction_Returns_SanitizesMessageEmpty()
+    [Test]
+    public async Task Handle_TranslateByCountryFlagEmojiReaction_Returns_SanitizesMessageEmpty(
+        CancellationToken cancellationToken)
     {
         // Arrange
         _message.Content.Returns(string.Empty);
 
         // Act
-        await _sut.Handle(_notification, TestContext.Current.CancellationToken);
+        await _sut.Handle(_notification, cancellationToken: cancellationToken);
 
         // Assert
-        await _translationProviderFactory
-            .DidNotReceiveWithAnyArgs()
-            .TranslateAsync(default!, TestContext.Current.CancellationToken);
-        await _message.Received(1).RemoveReactionAsync(Arg.Any<IEmote>(), Arg.Any<ulong>(), Arg.Any<RequestOptions>());
+        _translationProviderFactory.TranslateAsync(AnyArgs()).WasNeverCalled();
+        _message.RemoveReactionAsync(Any(), userId: Any(), options: Any()).WasCalled(Times.Once);
     }
 
-    [Fact]
-    public async Task Handle_TranslateByCountryFlagEmojiReaction_ProviderFailure_SendsGenericReply()
+    [Test]
+    public async Task Handle_TranslateByCountryFlagEmojiReaction_ProviderFailure_SendsGenericReply(
+        CancellationToken cancellationToken)
     {
         // Arrange
         _translationProviderFactory
-            .TranslateAsync(default!, TestContext.Current.CancellationToken)
-            .ReturnsForAnyArgs(new TranslationOutcome(new ProviderFailure("Internal provider detail.")));
+            .TranslateAsync(AnyArgs())
+            .Returns(new TranslationOutcome(new ProviderFailure("Internal provider detail.")));
 
         var expectedReplyText = $"{Emoji.Warning} Failed to translate text. Please try again.";
 
         // Act
-        await _sut.Handle(_notification, TestContext.Current.CancellationToken);
+        await _sut.Handle(_notification, cancellationToken: cancellationToken);
 
         // Assert
-        await _sender
-            .Received(1)
-            .Send(Arg.Is<SendTempReply>(x => x.Text == expectedReplyText), TestContext.Current.CancellationToken);
+        VerifyTempReply(expectedReplyText, cancellationToken: cancellationToken);
     }
 
-    [Fact]
-    public async Task Handle_TranslateByCountryFlagEmojiReaction_UnsupportedTargetLanguage_SendsUnsupportedReply()
+    [Test]
+    public async Task Handle_TranslateByCountryFlagEmojiReaction_UnsupportedTargetLanguage_SendsUnsupportedReply(
+        CancellationToken cancellationToken)
     {
         // Arrange
         _translationProviderFactory
-            .TranslateAsync(default!, TestContext.Current.CancellationToken)
-            .ReturnsForAnyArgs(new TranslationOutcome(new UnsupportedTargetLanguage("provider")));
+            .TranslateAsync(AnyArgs())
+            .Returns(new TranslationOutcome(new UnsupportedTargetLanguage("provider")));
 
         var country = CountryConstants.SupportedCountries[_notification.ReactionInfo.Emote.Name];
         var expectedReplyText = $"{Emoji.NoEntry} Target language isn't supported by provider for {country.Name}.";
 
         // Act
-        await _sut.Handle(_notification, TestContext.Current.CancellationToken);
+        await _sut.Handle(_notification, cancellationToken: cancellationToken);
 
         // Assert
-        await _sender
-            .Received(1)
-            .Send(Arg.Is<SendTempReply>(x => x.Text == expectedReplyText), TestContext.Current.CancellationToken);
+        VerifyTempReply(expectedReplyText, cancellationToken: cancellationToken);
     }
 
-    [Fact]
-    public async Task Handle_TranslateByCountryFlagEmojiReaction_TempReplySent_WhenExceptionThrown()
+    [Test]
+    public async Task Handle_TranslateByCountryFlagEmojiReaction_TempReplySent_WhenExceptionThrown(
+        CancellationToken cancellationToken)
     {
         // Arrange
         _translationProviderFactory
-            .TranslateAsync(default!, TestContext.Current.CancellationToken)
-            .ThrowsAsyncForAnyArgs<InvalidOperationException>();
+            .TranslateAsync(AnyArgs())
+            .Throws<InvalidOperationException>();
 
         var expectedReplyText = $"{Emoji.Warning} Failed to translate text. Please try again.";
 
         // Act
-        await _sut.Handle(_notification, TestContext.Current.CancellationToken);
+        await _sut.Handle(_notification, cancellationToken: cancellationToken);
 
         // Assert
-        await _translationProviderFactory
-            .ReceivedWithAnyArgs(1)
-            .TranslateAsync(default!, TestContext.Current.CancellationToken);
-
-        await _sender
-            .Received(1)
-            .Send(Arg.Is<SendTempReply>(x => x.Text == expectedReplyText), TestContext.Current.CancellationToken);
-
-        await _message
-            .DidNotReceive()
-            .RemoveReactionAsync(Arg.Any<IEmote>(), Arg.Any<ulong>(), Arg.Any<RequestOptions>());
+        _translationProviderFactory.TranslateAsync(AnyArgs()).WasCalled(Times.Once);
+        VerifyTempReply(expectedReplyText, cancellationToken: cancellationToken);
+        _message.RemoveReactionAsync(Any(), userId: Any(), options: Any()).WasNeverCalled();
     }
 
-    [Fact]
-    public async Task Handle_TranslateByCountryFlagEmojiReaction_TempReplySent_OnFailureToDetectSourceLanguage()
+    [Test]
+    public async Task Handle_TranslateByCountryFlagEmojiReaction_TempReplySent_OnFailureToDetectSourceLanguage(
+        CancellationToken cancellationToken)
     {
         // Arrange
         _translationProviderFactory
-            .TranslateAsync(default!, TestContext.Current.CancellationToken)
-            .ReturnsForAnyArgs(
+            .TranslateAsync(AnyArgs())
+            .Returns(
                 new TranslationOutcome(new TranslationResult
                 {
                     DetectedLanguageCode = "en",
@@ -306,19 +283,21 @@ public sealed class TranslateByCountryFlagEmojiReactionHandlerTests
                 }));
 
         // Act
-        await _sut.Handle(_notification, TestContext.Current.CancellationToken);
+        await _sut.Handle(_notification, cancellationToken: cancellationToken);
 
         // Assert
-        await _translationProviderFactory
-            .ReceivedWithAnyArgs(1)
-            .TranslateAsync(default!, TestContext.Current.CancellationToken);
+        _translationProviderFactory.TranslateAsync(AnyArgs()).WasCalled(Times.Once);
+        VerifyTempReply(
+            $"{Emoji.Warning} Couldn't detect the source language to translate from or the result is the same.",
+            cancellationToken: cancellationToken);
+    }
 
-        await _sender
-            .Received(1)
-            .Send(
-                Arg.Is<SendTempReply>(x =>
-                    x.Text
-                    == $"{Emoji.Warning} Couldn't detect the source language to translate from or the result is the same."),
-                TestContext.Current.CancellationToken);
+    private void VerifyTempReply(string expectedReplyText, CancellationToken cancellationToken)
+    {
+        _sender
+            .Send<global::Mediator.Unit>(
+                command: command => command is SendTempReply reply && reply.Text == expectedReplyText,
+                cancellationToken: cancellationToken)
+            .WasCalled(Times.Once);
     }
 }

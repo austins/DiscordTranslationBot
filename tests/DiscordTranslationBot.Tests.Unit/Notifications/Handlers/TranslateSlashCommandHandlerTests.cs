@@ -9,69 +9,76 @@ using System.Collections.Frozen;
 
 namespace DiscordTranslationBot.Tests.Unit.Notifications.Handlers;
 
-public sealed class TranslateSlashCommandHandlerTests
+internal sealed class TranslateSlashCommandHandlerTests
 {
-    private readonly ITranslationRateLimiter _rateLimiter;
+    private readonly ITranslationRateLimiterMock _rateLimiter;
     private readonly TranslateSlashCommandHandler _sut;
-    private readonly ITranslationProvider _translationProvider;
+    private readonly ITranslationProviderMock _translationProvider;
 
     public TranslateSlashCommandHandlerTests()
     {
-        _translationProvider = Substitute.For<ITranslationProvider>();
+        _translationProvider = ITranslationProvider.Mock();
 
-        var translationProviderFactory = Substitute.For<ITranslationProviderFactory>();
-        translationProviderFactory.PrimaryProvider.Returns(_translationProvider);
+        var translationProviderFactory = ITranslationProviderFactory.Mock();
+        translationProviderFactory.PrimaryProvider.Returns(_translationProvider.Object);
 
-        _rateLimiter = Substitute.For<ITranslationRateLimiter>();
-        _rateLimiter.TryAcquire(Arg.Any<ulong>()).Returns(true);
+        _rateLimiter = ITranslationRateLimiter.Mock();
+        _rateLimiter.TryAcquire(Any()).Returns(true);
 
         _sut = new TranslateSlashCommandHandler(
-            translationProviderFactory,
-            _rateLimiter,
-            new LoggerFake<TranslateSlashCommandHandler>());
+            translationProviderFactory.Object,
+            _rateLimiter.Object,
+            Mock.Logger<TranslateSlashCommandHandler>());
     }
 
-    [Fact]
-    public async Task Handle_SlashCommandExecutedNotification_Returns_WhenRateLimited()
+    [Test]
+    public async Task Handle_SlashCommandExecutedNotification_Returns_WhenRateLimited(CancellationToken cancellationToken)
     {
         // Arrange
-        var data = Substitute.For<IApplicationCommandInteractionData>();
+        var data = IApplicationCommandInteractionData.Mock();
         data.Name.Returns(SlashCommandConstants.Translate.CommandName);
 
-        var textOption = Substitute.For<IApplicationCommandInteractionDataOption>();
+        var textOption = IApplicationCommandInteractionDataOption.Mock();
         textOption.Name.Returns(SlashCommandConstants.Translate.CommandTextOptionName);
         textOption.Value.Returns("text");
 
-        data.Options.Returns([textOption]);
+        data.Options.Returns([textOption.Object]);
 
-        var interaction = Substitute.For<ISlashCommandInteraction>();
-        interaction.Data.Returns(data);
-        interaction.User.Id.Returns(1UL);
+        var interaction = ISlashCommandInteraction.Mock();
+        interaction.Data.Returns(data.Object);
+        var user = IUser.Mock();
+        user.Id.Returns(1UL);
+        interaction.User.Returns(user.Object);
 
         _rateLimiter.TryAcquire(1UL).Returns(false);
 
-        var notification = new SlashCommandExecutedNotification { Interaction = interaction };
+        var notification = new SlashCommandExecutedNotification { Interaction = interaction.Object };
 
         // Act
-        await _sut.Handle(notification, TestContext.Current.CancellationToken);
+        await _sut.Handle(notification, cancellationToken: cancellationToken);
 
         // Assert
-        await interaction
-            .Received(1)
+        interaction
             .RespondAsync(
                 $"{NeoSmart.Unicode.Emoji.Warning} {ITranslationRateLimiter.RateLimitedMessage}",
+                embeds: IsNull<Embed[]>(),
+                isTTS: false,
                 ephemeral: true,
-                options: Arg.Any<RequestOptions>());
+                allowedMentions: IsNull<AllowedMentions>(),
+                components: IsNull<MessageComponent>(),
+                embed: IsNull<Embed>(),
+                options: Any(),
+                poll: IsNull<PollProperties>(),
+                flags: MessageFlags.None)
+            .WasCalled(Times.Once);
 
-        await interaction.DidNotReceive().DeferAsync(Arg.Any<bool>(), Arg.Any<RequestOptions>());
+        interaction.DeferAsync(Any(), Any()).WasNeverCalled();
 
-        await _translationProvider
-            .DidNotReceiveWithAnyArgs()
-            .TranslateAsync(default!, default!, TestContext.Current.CancellationToken);
+        _translationProvider.TranslateAsync(AnyArgs()).WasNeverCalled();
     }
 
-    [Fact]
-    public async Task Handle_SlashCommandExecutedNotification_Success()
+    [Test]
+    public async Task Handle_SlashCommandExecutedNotification_Success(CancellationToken cancellationToken)
     {
         // Arrange
         var targetLanguage = new SupportedLanguage("fr", "French");
@@ -79,29 +86,29 @@ public sealed class TranslateSlashCommandHandlerTests
 
         const string text = "text";
 
-        var data = Substitute.For<IApplicationCommandInteractionData>();
+        var data = IApplicationCommandInteractionData.Mock();
         data.Name.Returns(SlashCommandConstants.Translate.CommandName);
 
-        var toOption = Substitute.For<IApplicationCommandInteractionDataOption>();
+        var toOption = IApplicationCommandInteractionDataOption.Mock();
         toOption.Name.Returns(SlashCommandConstants.Translate.CommandToOptionName);
         toOption.Value.Returns(targetLanguage.LangCode);
 
-        var textOption = Substitute.For<IApplicationCommandInteractionDataOption>();
+        var textOption = IApplicationCommandInteractionDataOption.Mock();
         textOption.Name.Returns(SlashCommandConstants.Translate.CommandTextOptionName);
         textOption.Value.Returns(text);
 
-        var fromOption = Substitute.For<IApplicationCommandInteractionDataOption>();
+        var fromOption = IApplicationCommandInteractionDataOption.Mock();
         fromOption.Name.Returns(SlashCommandConstants.Translate.CommandFromOptionName);
         fromOption.Value.Returns(sourceLanguage.LangCode);
 
-        data.Options.Returns([toOption, textOption, fromOption]);
+        data.Options.Returns([toOption.Object, textOption.Object, fromOption.Object]);
 
-        var interaction = Substitute.For<ISlashCommandInteraction>();
-        interaction.Data.Returns(data);
+        var interaction = ISlashCommandInteraction.Mock();
+        interaction.Data.Returns(data.Object);
 
-        var user = Substitute.For<IUser>();
+        var user = IUser.Mock();
         user.Id.Returns(1UL);
-        interaction.User.Returns(user);
+        interaction.User.Returns(user.Object);
 
         _translationProvider.SupportedLanguages.Returns(
             new Dictionary<string, string>
@@ -111,7 +118,7 @@ public sealed class TranslateSlashCommandHandlerTests
             }.ToFrozenDictionary());
 
         _translationProvider
-            .TranslateAsync(targetLanguage, text, TestContext.Current.CancellationToken, sourceLanguage.LangCode)
+            .TranslateAsync(targetLanguage, text, cancellationToken: cancellationToken, sourceLangCode: sourceLanguage.LangCode)
             .Returns(
                 new TranslationOutcome(new TranslationResult
                 {
@@ -122,84 +129,97 @@ public sealed class TranslateSlashCommandHandlerTests
                     TranslatedText = "translated text",
                 }));
 
-        var notification = new SlashCommandExecutedNotification { Interaction = interaction };
+        var notification = new SlashCommandExecutedNotification { Interaction = interaction.Object };
 
         // Act
-        await _sut.Handle(notification, TestContext.Current.CancellationToken);
+        await _sut.Handle(notification, cancellationToken: cancellationToken);
 
         // Assert
-        await _translationProvider
-            .Received(1)
-            .TranslateAsync(targetLanguage, text, TestContext.Current.CancellationToken, sourceLanguage.LangCode);
+        _translationProvider
+            .TranslateAsync(targetLanguage, text, cancellationToken: cancellationToken, sourceLangCode: sourceLanguage.LangCode)
+            .WasCalled(Times.Once);
 
-        await interaction.Received(1).DeferAsync(false, Arg.Any<RequestOptions>());
+        interaction.DeferAsync(false, Any()).WasCalled(Times.Once);
 
-        await interaction
-            .Received(1)
+        interaction
             .FollowupAsync(
-                Arg.Is<string>(textSent => textSent.Contains("translated text from")),
-                allowedMentions: Arg.Is(AllowedMentions.None),
-                options: Arg.Any<RequestOptions>());
+                Is<string>(textSent => textSent?.Contains("translated text from", StringComparison.Ordinal) == true),
+                embeds: IsNull<Embed[]>(),
+                isTTS: false,
+                ephemeral: false,
+                allowedMentions: AllowedMentions.None,
+                components: IsNull<MessageComponent>(),
+                embed: IsNull<Embed>(),
+                options: Any(),
+                poll: IsNull<PollProperties>(),
+                flags: MessageFlags.None)
+            .WasCalled(Times.Once);
     }
 
-    [Fact]
-    public async Task Handle_SlashCommandExecutedEvent_NotTranslateCommand_Returns()
+    [Test]
+    public async Task Handle_SlashCommandExecutedEvent_NotTranslateCommand_Returns(CancellationToken cancellationToken)
     {
         // Arrange
-        var data = Substitute.For<IApplicationCommandInteractionData>();
+        var data = IApplicationCommandInteractionData.Mock();
         data.Name.Returns("not_the_translate_command");
 
-        var interaction = Substitute.For<ISlashCommandInteraction>();
-        interaction.Data.Returns(data);
+        var interaction = ISlashCommandInteraction.Mock();
+        interaction.Data.Returns(data.Object);
 
-        var notification = new SlashCommandExecutedNotification { Interaction = interaction };
+        var notification = new SlashCommandExecutedNotification { Interaction = interaction.Object };
 
         // Act
-        await _sut.Handle(notification, TestContext.Current.CancellationToken);
+        await _sut.Handle(notification, cancellationToken: cancellationToken);
 
         // Assert
-        _ = notification.Interaction.Data.Received(1).Name;
-        _ = notification.Interaction.Data.DidNotReceive().Options;
+        data.Name.WasCalled(Times.Once);
+        data.Options.WasNeverCalled();
     }
 
-    [Fact]
-    public async Task Handle_SlashCommandExecutedEvent_Returns_SourceTextIsEmpty()
+    [Test]
+    public async Task Handle_SlashCommandExecutedEvent_Returns_SourceTextIsEmpty(CancellationToken cancellationToken)
     {
         // Arrange
-        var data = Substitute.For<IApplicationCommandInteractionData>();
+        var data = IApplicationCommandInteractionData.Mock();
         data.Name.Returns(SlashCommandConstants.Translate.CommandName);
 
-        var textOption = Substitute.For<IApplicationCommandInteractionDataOption>();
+        var textOption = IApplicationCommandInteractionDataOption.Mock();
         textOption.Name.Returns(SlashCommandConstants.Translate.CommandTextOptionName);
         textOption.Value.Returns(string.Empty);
 
-        data.Options.Returns([textOption]);
+        data.Options.Returns([textOption.Object]);
 
-        var interaction = Substitute.For<ISlashCommandInteraction>();
-        interaction.Data.Returns(data);
+        var interaction = ISlashCommandInteraction.Mock();
+        interaction.Data.Returns(data.Object);
 
-        var notification = new SlashCommandExecutedNotification { Interaction = interaction };
+        var notification = new SlashCommandExecutedNotification { Interaction = interaction.Object };
 
         // Act
-        await _sut.Handle(notification, TestContext.Current.CancellationToken);
+        await _sut.Handle(notification, cancellationToken: cancellationToken);
 
         // Assert
-        await interaction.DidNotReceive().DeferAsync(Arg.Any<bool>(), Arg.Any<RequestOptions>());
+        interaction.DeferAsync(Any(), Any()).WasNeverCalled();
 
-        await interaction
-            .Received(1)
+        interaction
             .RespondAsync(
                 $"{NeoSmart.Unicode.Emoji.Warning} No text to translate.",
+                embeds: IsNull<Embed[]>(),
+                isTTS: false,
                 ephemeral: true,
-                options: Arg.Any<RequestOptions>());
+                allowedMentions: IsNull<AllowedMentions>(),
+                components: IsNull<MessageComponent>(),
+                embed: IsNull<Embed>(),
+                options: Any(),
+                poll: IsNull<PollProperties>(),
+                flags: MessageFlags.None)
+            .WasCalled(Times.Once);
 
-        await _translationProvider
-            .DidNotReceiveWithAnyArgs()
-            .TranslateAsync(default!, default!, TestContext.Current.CancellationToken);
+        _translationProvider.TranslateAsync(AnyArgs()).WasNeverCalled();
     }
 
-    [Fact]
-    public async Task Handle_SlashCommandExecutedEvent_Returns_OnFailureToDetectSourceLanguageOrResultIsSame()
+    [Test]
+    public async Task Handle_SlashCommandExecutedEvent_Returns_OnFailureToDetectSourceLanguageOrResultIsSame(
+        CancellationToken cancellationToken)
     {
         // Arrange
         var targetLanguage = new SupportedLanguage("fr", "French");
@@ -207,29 +227,29 @@ public sealed class TranslateSlashCommandHandlerTests
 
         const string text = "text";
 
-        var data = Substitute.For<IApplicationCommandInteractionData>();
+        var data = IApplicationCommandInteractionData.Mock();
         data.Name.Returns(SlashCommandConstants.Translate.CommandName);
 
-        var toOption = Substitute.For<IApplicationCommandInteractionDataOption>();
+        var toOption = IApplicationCommandInteractionDataOption.Mock();
         toOption.Name.Returns(SlashCommandConstants.Translate.CommandToOptionName);
         toOption.Value.Returns(targetLanguage.LangCode);
 
-        var textOption = Substitute.For<IApplicationCommandInteractionDataOption>();
+        var textOption = IApplicationCommandInteractionDataOption.Mock();
         textOption.Name.Returns(SlashCommandConstants.Translate.CommandTextOptionName);
         textOption.Value.Returns(text);
 
-        var fromOption = Substitute.For<IApplicationCommandInteractionDataOption>();
+        var fromOption = IApplicationCommandInteractionDataOption.Mock();
         fromOption.Name.Returns(SlashCommandConstants.Translate.CommandFromOptionName);
         fromOption.Value.Returns(sourceLanguage.LangCode);
 
-        data.Options.Returns([toOption, textOption, fromOption]);
+        data.Options.Returns([toOption.Object, textOption.Object, fromOption.Object]);
 
-        var interaction = Substitute.For<ISlashCommandInteraction>();
-        interaction.Data.Returns(data);
+        var interaction = ISlashCommandInteraction.Mock();
+        interaction.Data.Returns(data.Object);
 
-        var user = Substitute.For<IUser>();
+        var user = IUser.Mock();
         user.Id.Returns(1UL);
-        interaction.User.Returns(user);
+        interaction.User.Returns(user.Object);
 
         _translationProvider.SupportedLanguages.Returns(
             new Dictionary<string, string>
@@ -239,7 +259,7 @@ public sealed class TranslateSlashCommandHandlerTests
             }.ToFrozenDictionary());
 
         _translationProvider
-            .TranslateAsync(targetLanguage, text, TestContext.Current.CancellationToken, sourceLanguage.LangCode)
+            .TranslateAsync(targetLanguage, text, cancellationToken: cancellationToken, sourceLangCode: sourceLanguage.LangCode)
             .Returns(
                 new TranslationOutcome(new TranslationResult
                 {
@@ -250,27 +270,37 @@ public sealed class TranslateSlashCommandHandlerTests
                     TranslatedText = text,
                 }));
 
-        var notification = new SlashCommandExecutedNotification { Interaction = interaction };
+        var notification = new SlashCommandExecutedNotification { Interaction = interaction.Object };
 
         // Act
-        await _sut.Handle(notification, TestContext.Current.CancellationToken);
+        await _sut.Handle(notification, cancellationToken: cancellationToken);
 
         // Assert
-        await _translationProvider
-            .Received(1)
-            .TranslateAsync(targetLanguage, text, TestContext.Current.CancellationToken, sourceLanguage.LangCode);
+        _translationProvider
+            .TranslateAsync(targetLanguage, text, cancellationToken: cancellationToken, sourceLangCode: sourceLanguage.LangCode)
+            .WasCalled(Times.Once);
 
-        await interaction
-            .Received(1)
+        interaction
             .FollowupAsync(
                 $"{NeoSmart.Unicode.Emoji.Warning} Couldn't detect the source language to translate from or the result is the same.",
-                options: Arg.Any<RequestOptions>());
+                embeds: IsNull<Embed[]>(),
+                isTTS: false,
+                ephemeral: false,
+                allowedMentions: IsNull<AllowedMentions>(),
+                components: IsNull<MessageComponent>(),
+                embed: IsNull<Embed>(),
+                options: Any(),
+                poll: IsNull<PollProperties>(),
+                flags: MessageFlags.None)
+            .WasCalled(Times.Once);
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Handle_SlashCommandExecutedEvent_TranslationFails_SendsGenericReply(bool throws)
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task Handle_SlashCommandExecutedEvent_TranslationFails_SendsGenericReply(
+        bool throws,
+        CancellationToken cancellationToken)
     {
         // Arrange
         var targetLanguage = new SupportedLanguage("fr", "French");
@@ -278,29 +308,29 @@ public sealed class TranslateSlashCommandHandlerTests
 
         const string text = "text";
 
-        var data = Substitute.For<IApplicationCommandInteractionData>();
+        var data = IApplicationCommandInteractionData.Mock();
         data.Name.Returns(SlashCommandConstants.Translate.CommandName);
 
-        var toOption = Substitute.For<IApplicationCommandInteractionDataOption>();
+        var toOption = IApplicationCommandInteractionDataOption.Mock();
         toOption.Name.Returns(SlashCommandConstants.Translate.CommandToOptionName);
         toOption.Value.Returns(targetLanguage.LangCode);
 
-        var textOption = Substitute.For<IApplicationCommandInteractionDataOption>();
+        var textOption = IApplicationCommandInteractionDataOption.Mock();
         textOption.Name.Returns(SlashCommandConstants.Translate.CommandTextOptionName);
         textOption.Value.Returns(text);
 
-        var fromOption = Substitute.For<IApplicationCommandInteractionDataOption>();
+        var fromOption = IApplicationCommandInteractionDataOption.Mock();
         fromOption.Name.Returns(SlashCommandConstants.Translate.CommandFromOptionName);
         fromOption.Value.Returns(sourceLanguage.LangCode);
 
-        data.Options.Returns([toOption, textOption, fromOption]);
+        data.Options.Returns([toOption.Object, textOption.Object, fromOption.Object]);
 
-        var interaction = Substitute.For<ISlashCommandInteraction>();
-        interaction.Data.Returns(data);
+        var interaction = ISlashCommandInteraction.Mock();
+        interaction.Data.Returns(data.Object);
 
-        var user = Substitute.For<IUser>();
+        var user = IUser.Mock();
         user.Id.Returns(1UL);
-        interaction.User.Returns(user);
+        interaction.User.Returns(user.Object);
 
         _translationProvider.SupportedLanguages.Returns(
             new Dictionary<string, string>
@@ -310,25 +340,33 @@ public sealed class TranslateSlashCommandHandlerTests
             }.ToFrozenDictionary());
 
         _translationProvider
-            .TranslateAsync(targetLanguage, text, TestContext.Current.CancellationToken, sourceLanguage.LangCode)
-            .Returns(_ => throws
+            .TranslateAsync(targetLanguage, text, cancellationToken: cancellationToken, sourceLangCode: sourceLanguage.LangCode)
+            .ReturnsAsync(throws
                 ? Task.FromException<TranslationOutcome>(new InvalidOperationException())
                 : Task.FromResult<TranslationOutcome>(new ProviderFailure("Internal provider detail.")));
 
-        var notification = new SlashCommandExecutedNotification { Interaction = interaction };
+        var notification = new SlashCommandExecutedNotification { Interaction = interaction.Object };
 
         // Act
-        await _sut.Handle(notification, TestContext.Current.CancellationToken);
+        await _sut.Handle(notification, cancellationToken: cancellationToken);
 
         // Assert
-        await _translationProvider
-            .Received(1)
-            .TranslateAsync(targetLanguage, text, TestContext.Current.CancellationToken, sourceLanguage.LangCode);
+        _translationProvider
+            .TranslateAsync(targetLanguage, text, cancellationToken: cancellationToken, sourceLangCode: sourceLanguage.LangCode)
+            .WasCalled(Times.Once);
 
-        await interaction
-            .Received(1)
+        interaction
             .FollowupAsync(
                 $"{NeoSmart.Unicode.Emoji.Warning} Failed to translate text. Please try again.",
-                options: Arg.Any<RequestOptions>());
+                embeds: IsNull<Embed[]>(),
+                isTTS: false,
+                ephemeral: false,
+                allowedMentions: IsNull<AllowedMentions>(),
+                components: IsNull<MessageComponent>(),
+                embed: IsNull<Embed>(),
+                options: Any(),
+                poll: IsNull<PollProperties>(),
+                flags: MessageFlags.None)
+            .WasCalled(Times.Once);
     }
 }

@@ -3,114 +3,89 @@ using DiscordTranslationBot.Providers.Translation;
 using DiscordTranslationBot.Providers.Translation.Models;
 using System.Collections.Frozen;
 using System.Collections.Immutable;
+using TUnit.Assertions.Enums;
 
 namespace DiscordTranslationBot.Tests.Unit.Providers.Translation;
 
-public sealed class TranslationProviderFactoryTests
+internal sealed class TranslationProviderFactoryTests
 {
-    private readonly ITranslationProvider _lastProvider;
-    private readonly ITranslationProvider _primaryProvider;
+    private readonly Mock<ITranslationProvider> _lastProvider;
+    private readonly Mock<ITranslationProvider> _primaryProvider;
     private readonly TranslationProviderFactory _sut;
 
     public TranslationProviderFactoryTests()
     {
-        _primaryProvider = Substitute.For<ITranslationProvider>();
-        _lastProvider = Substitute.For<ITranslationProvider>();
+        _primaryProvider = ITranslationProvider.Mock();
+        _lastProvider = ITranslationProvider.Mock();
 
         _sut = new TranslationProviderFactory(
-            [_primaryProvider, _lastProvider],
-            new LoggerFake<TranslationProviderFactory>());
+            [_primaryProvider.Object, _lastProvider.Object],
+            Mock.Logger<TranslationProviderFactory>());
     }
 
-    [Fact]
-    public async Task Providers_ThrowsIfNotInitialized()
+    [Test]
+    public async Task Providers_ThrowsIfNotInitialized(CancellationToken cancellationToken)
     {
         // Act + Assert
-        _sut.Invoking(x => x.PrimaryProvider).Should().Throw<InvalidOperationException>();
-        _sut.Invoking(x => x.GetSupportedLanguagesForOptions()).Should().Throw<InvalidOperationException>();
+        await Assert.That(() => _sut.PrimaryProvider).Throws<InvalidOperationException>();
+        await Assert.That(() => _sut.GetSupportedLanguagesForOptions()).Throws<InvalidOperationException>();
 
-        await _sut
-            .Awaiting(x => x.TranslateAsync(
+        await Assert.That(async () => await _sut.TranslateAsync(
                 (_, _) => Task.FromResult<TranslationOutcome>(new ProviderFailure("Not available.")),
-                TestContext.Current.CancellationToken))
-            .Should()
-            .ThrowAsync<InvalidOperationException>();
+                cancellationToken))
+            .Throws<InvalidOperationException>();
     }
 
-    [Fact]
-    public async Task Providers_ReturnsIfInitialized()
+    [Test]
+    public async Task Providers_ReturnsIfInitialized(CancellationToken cancellationToken)
     {
         // Arrange
-        _primaryProvider
-            .When(x => x.InitializeSupportedLanguagesAsync(TestContext.Current.CancellationToken))
-            .Do(_ => { });
-
-        await _sut.InitializeProvidersAsync(TestContext.Current.CancellationToken);
+        await _sut.InitializeProvidersAsync(cancellationToken);
 
         // Act + Assert
-        _sut.PrimaryProvider.Should().Be(_primaryProvider);
+        await Assert.That(_sut.PrimaryProvider).IsSameReferenceAs(_primaryProvider.Object);
     }
 
-    [Fact]
-    public async Task InitializeProvidersAsync_Success()
+    [Test]
+    public async Task InitializeProvidersAsync_Success(CancellationToken cancellationToken)
     {
-        // Arrange
-        _primaryProvider
-            .When(x => x.InitializeSupportedLanguagesAsync(TestContext.Current.CancellationToken))
-            .Do(_ => { });
-
-        _lastProvider
-            .When(x => x.InitializeSupportedLanguagesAsync(TestContext.Current.CancellationToken))
-            .Do(_ => { });
-
         // Act
-        var result = await _sut.InitializeProvidersAsync(TestContext.Current.CancellationToken);
+        var result = await _sut.InitializeProvidersAsync(cancellationToken);
 
         // Assert
-        result.Should().BeTrue();
-        await _primaryProvider.Received(1).InitializeSupportedLanguagesAsync(TestContext.Current.CancellationToken);
-        await _lastProvider.Received(1).InitializeSupportedLanguagesAsync(TestContext.Current.CancellationToken);
+        await Assert.That(result).IsTrue();
+        _primaryProvider.InitializeSupportedLanguagesAsync(cancellationToken).WasCalled(Times.Once);
+        _lastProvider.InitializeSupportedLanguagesAsync(cancellationToken).WasCalled(Times.Once);
     }
 
-    [Fact]
-    public async Task InitializeProvidersAsync_NoProviders_ReturnsFalse()
+    [Test]
+    public async Task InitializeProvidersAsync_NoProviders_ReturnsFalse(CancellationToken cancellationToken)
     {
         // Arrange
-        var logger = new LoggerFake<TranslationProviderFactory>();
+        var logger = Mock.Logger<TranslationProviderFactory>();
         var sut = new TranslationProviderFactory([], logger);
 
         // Act
-        var result = await sut.InitializeProvidersAsync(TestContext.Current.CancellationToken);
+        var result = await sut.InitializeProvidersAsync(cancellationToken);
 
         // Assert
-        result.Should().BeFalse();
+        await Assert.That(result).IsFalse();
 
-        logger.Entries.Should().ContainSingle();
-        logger.Entries[0].LogLevel.Should().Be(LogLevel.Error);
-        logger
-            .Entries[0]
-            .Message
-            .Should()
-            .Be("No translation providers enabled. Please configure and enable at least one translation provider.");
+        await Assert.That(logger.Entries).HasSingleItem();
+        await Assert.That(logger.Entries[0].LogLevel).IsEqualTo(LogLevel.Error);
+        await Assert.That(logger.Entries[0].Message)
+            .IsEqualTo("No translation providers enabled. Please configure and enable at least one translation provider.");
     }
 
-    [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, true)]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    public async Task GetSupportedLanguagesForOptions_Success(bool hasTranslateCommandLangCodes, bool fillRemaining)
+    [Test]
+    [Arguments(false, false)]
+    [Arguments(true, true)]
+    [Arguments(true, false)]
+    [Arguments(false, true)]
+    public async Task GetSupportedLanguagesForOptions_Success(bool hasTranslateCommandLangCodes, bool fillRemaining, CancellationToken cancellationToken)
     {
         // Arrange
-        _primaryProvider
-            .When(x => x.InitializeSupportedLanguagesAsync(TestContext.Current.CancellationToken))
-            .Do(_ => { });
-
-        _lastProvider
-            .When(x => x.InitializeSupportedLanguagesAsync(TestContext.Current.CancellationToken))
-            .Do(_ => { });
-
-        await _sut.InitializeProvidersAsync(TestContext.Current.CancellationToken);
+        await _sut.InitializeProvidersAsync(cancellationToken);
 
         var supportedLanguages = new Dictionary<string, string>
         {
@@ -176,141 +151,120 @@ public sealed class TranslationProviderFactoryTests
         var result = _sut.GetSupportedLanguagesForOptions();
 
         // Assert
-        result.Should().BeEquivalentTo(expectedResult, o => o.WithStrictOrdering());
-        _ = _primaryProvider.Received().TranslateCommandLangCodes;
-        _ = _primaryProvider.Received().SupportedLanguages;
-        _ = _lastProvider.DidNotReceive().TranslateCommandLangCodes;
-        _ = _lastProvider.DidNotReceive().SupportedLanguages;
+        await Assert.That(result).IsEquivalentTo(expectedResult, CollectionOrdering.Matching);
+        _primaryProvider.TranslateCommandLangCodes.WasCalled();
+        _primaryProvider.SupportedLanguages.WasCalled();
+        _lastProvider.TranslateCommandLangCodes.WasNeverCalled();
+        _lastProvider.SupportedLanguages.WasNeverCalled();
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task TranslateAsync_ReturnsFirstSuccess(bool primarySucceeds)
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task TranslateAsync_ReturnsFirstSuccess(bool primarySucceeds, CancellationToken cancellationToken)
     {
         // Arrange
-        _primaryProvider
-            .When(x => x.InitializeSupportedLanguagesAsync(TestContext.Current.CancellationToken))
-            .Do(_ => { });
-
-        _lastProvider
-            .When(x => x.InitializeSupportedLanguagesAsync(TestContext.Current.CancellationToken))
-            .Do(_ => { });
-
-        await _sut.InitializeProvidersAsync(TestContext.Current.CancellationToken);
+        await _sut.InitializeProvidersAsync(cancellationToken);
 
         var translationResult = new TranslationResult { TargetLanguageCode = "a" };
         var expectedOutcome = new TranslationOutcome(translationResult);
         _primaryProvider
-            .TranslateAsync(default!, default!, TestContext.Current.CancellationToken)
-            .ReturnsForAnyArgs(primarySucceeds ? expectedOutcome : new TranslationOutcome(new ProviderFailure("Failed.")));
+            .TranslateAsync(AnyArgs())
+            .Returns(primarySucceeds ? expectedOutcome : new TranslationOutcome(new ProviderFailure("Failed.")));
         _lastProvider
-            .TranslateAsync(default!, default!, TestContext.Current.CancellationToken)
-            .ReturnsForAnyArgs(expectedOutcome);
+            .TranslateAsync(AnyArgs())
+            .Returns(expectedOutcome);
 
         // Act
         var result = await _sut.TranslateAsync(
             async (translationProvider, ct) =>
                 await translationProvider.TranslateAsync(new SupportedLanguage("a", "a"), "text", ct),
-            TestContext.Current.CancellationToken);
+            cancellationToken);
 
         // Assert
-        result.Value.Should().BeSameAs(translationResult);
+        await Assert.That(result.Value).IsSameReferenceAs(translationResult);
 
-        await _primaryProvider
-            .ReceivedWithAnyArgs(1)
-            .TranslateAsync(default!, default!, TestContext.Current.CancellationToken);
-
-        await _lastProvider
-            .ReceivedWithAnyArgs(primarySucceeds ? 0 : 1)
-            .TranslateAsync(default!, default!, TestContext.Current.CancellationToken);
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task TranslateAsync_NoSuccess_ReturnsLastOutcome(bool lastProviderSupportsTarget)
-    {
-        // Arrange
         _primaryProvider
-            .When(x => x.InitializeSupportedLanguagesAsync(TestContext.Current.CancellationToken))
-            .Do(_ => { });
+            .TranslateAsync(AnyArgs()).WasCalled(Times.Once);
 
         _lastProvider
-            .When(x => x.InitializeSupportedLanguagesAsync(TestContext.Current.CancellationToken))
-            .Do(_ => { });
+            .TranslateAsync(AnyArgs()).WasCalled(Times.Exactly(primarySucceeds ? 0 : 1));
+    }
 
-        await _sut.InitializeProvidersAsync(TestContext.Current.CancellationToken);
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task TranslateAsync_NoSuccess_ReturnsLastOutcome(bool lastProviderSupportsTarget, CancellationToken cancellationToken)
+    {
+        // Arrange
+        await _sut.InitializeProvidersAsync(cancellationToken);
 
         TranslationOutcome failure = new ProviderFailure("Failed.");
         TranslationOutcome unsupported = new UnsupportedTargetLanguage("provider");
         var expected = lastProviderSupportsTarget ? failure : unsupported;
 
         _primaryProvider
-            .TranslateAsync(default!, default!, TestContext.Current.CancellationToken)
-            .ReturnsForAnyArgs(lastProviderSupportsTarget ? unsupported : failure);
+            .TranslateAsync(AnyArgs())
+            .Returns(lastProviderSupportsTarget ? unsupported : failure);
 
         _lastProvider
-            .TranslateAsync(default!, default!, TestContext.Current.CancellationToken)
-            .ReturnsForAnyArgs(expected);
+            .TranslateAsync(AnyArgs())
+            .Returns(expected);
 
         // Act
         var outcome = await _sut.TranslateAsync(
             (provider, ct) => provider.TranslateAsync(new SupportedLanguage("a", "a"), "text", ct),
-            TestContext.Current.CancellationToken);
+            cancellationToken);
 
         // Assert
-        outcome.Should().Be(expected);
+        await Assert.That(outcome).IsEqualTo(expected);
     }
 
-    [Fact]
-    public async Task TranslateAsync_ActionThrows_FailsOverToNextProvider()
+    [Test]
+    public async Task TranslateAsync_ActionThrows_FailsOverToNextProvider(CancellationToken cancellationToken)
     {
         // Arrange
-        await _sut.InitializeProvidersAsync(TestContext.Current.CancellationToken);
+        await _sut.InitializeProvidersAsync(cancellationToken);
 
         var expected = new TranslationOutcome(new TranslationResult { TargetLanguageCode = "a" });
         _primaryProvider
-            .TranslateAsync(default!, default!, TestContext.Current.CancellationToken)
-            .ThrowsAsyncForAnyArgs<InvalidOperationException>();
+            .TranslateAsync(AnyArgs())
+            .Throws<InvalidOperationException>();
         _lastProvider
-            .TranslateAsync(default!, default!, TestContext.Current.CancellationToken)
-            .ReturnsForAnyArgs(expected);
+            .TranslateAsync(AnyArgs())
+            .Returns(expected);
 
         // Act
         var outcome = await _sut.TranslateAsync(
             (provider, ct) => provider.TranslateAsync(new SupportedLanguage("a", "a"), "text", ct),
-            TestContext.Current.CancellationToken);
+            cancellationToken);
 
         // Assert
-        outcome.Should().Be(expected);
+        await Assert.That(outcome).IsEqualTo(expected);
     }
 
-    [Fact]
-    public async Task TranslateAsync_Cancelled_DoesNotFailOver()
+    [Test]
+    public async Task TranslateAsync_Cancelled_DoesNotFailOver(CancellationToken cancellationToken)
     {
         // Arrange
-        await _sut.InitializeProvidersAsync(TestContext.Current.CancellationToken);
+        await _sut.InitializeProvidersAsync(cancellationToken);
 
-        using var cts = new CancellationTokenSource();
-        var cancellationToken = cts.Token;
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         _primaryProvider
-            .TranslateAsync(default!, default!, cancellationToken)
-            .ReturnsForAnyArgs(_ =>
+            .TranslateAsync(AnyArgs())
+            .Returns(() =>
             {
                 cts.Cancel();
                 return new TranslationOutcome(new ProviderFailure("Request cancelled."));
             });
 
         // Act & Assert
-        await _sut
-            .Awaiting(x => x.TranslateAsync(
+        await Assert.That(async () => await _sut.TranslateAsync(
                 async (translationProvider, ct) =>
                     await translationProvider.TranslateAsync(new SupportedLanguage("a", "a"), "text", ct),
-                cancellationToken))
-            .Should()
-            .ThrowAsync<OperationCanceledException>();
+                cts.Token))
+            .Throws<OperationCanceledException>();
 
-        await _lastProvider.DidNotReceiveWithAnyArgs().TranslateAsync(default!, default!, cancellationToken);
+        _lastProvider.TranslateAsync(AnyArgs()).WasNeverCalled();
     }
 }

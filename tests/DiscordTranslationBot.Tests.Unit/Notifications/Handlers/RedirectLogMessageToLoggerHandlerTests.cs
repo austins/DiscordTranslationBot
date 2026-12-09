@@ -5,25 +5,28 @@ using DiscordTranslationBot.Notifications.Handlers;
 
 namespace DiscordTranslationBot.Tests.Unit.Notifications.Handlers;
 
-public sealed class RedirectLogMessageToLoggerHandlerTests
+internal sealed class RedirectLogMessageToLoggerHandlerTests
 {
-    private readonly LoggerFake<RedirectLogMessageToLoggerHandler> _logger;
+    private readonly MockLogger<RedirectLogMessageToLoggerHandler> _logger;
     private readonly RedirectLogMessageToLoggerHandler _sut;
 
     public RedirectLogMessageToLoggerHandlerTests()
     {
-        _logger = new LoggerFake<RedirectLogMessageToLoggerHandler>(true);
+        _logger = Mock.Logger<RedirectLogMessageToLoggerHandler>();
         _sut = new RedirectLogMessageToLoggerHandler(_logger);
     }
 
-    [Theory]
-    [InlineData(LogSeverity.Debug, LogLevel.Trace)]
-    [InlineData(LogSeverity.Verbose, LogLevel.Debug)]
-    [InlineData(LogSeverity.Info, LogLevel.Information)]
-    [InlineData(LogSeverity.Warning, LogLevel.Warning)]
-    [InlineData(LogSeverity.Error, LogLevel.Error)]
-    [InlineData(LogSeverity.Critical, LogLevel.Critical)]
-    public async Task Handle_RedirectLogMessageToLogger_Success(LogSeverity severity, LogLevel expectedLevel)
+    [Test]
+    [Arguments(LogSeverity.Debug, LogLevel.Trace)]
+    [Arguments(LogSeverity.Verbose, LogLevel.Debug)]
+    [Arguments(LogSeverity.Info, LogLevel.Information)]
+    [Arguments(LogSeverity.Warning, LogLevel.Warning)]
+    [Arguments(LogSeverity.Error, LogLevel.Error)]
+    [Arguments(LogSeverity.Critical, LogLevel.Critical)]
+    public async Task Handle_RedirectLogMessageToLogger_Success(
+        LogSeverity severity,
+        LogLevel expectedLevel,
+        CancellationToken cancellationToken)
     {
         // Arrange
         var notification = new LogNotification
@@ -32,17 +35,20 @@ public sealed class RedirectLogMessageToLoggerHandlerTests
         };
 
         // Act
-        await _sut.Handle(notification, TestContext.Current.CancellationToken);
+        await _sut.Handle(notification, cancellationToken: cancellationToken);
 
         // Assert
-        var logEntry = _logger.Entries[0];
-        logEntry.LogLevel.Should().Be(expectedLevel);
-        logEntry.Message.Should().Be($"Discord: [{notification.LogMessage.Source}] {notification.LogMessage.Message}");
-        logEntry.Exception.Should().Be(notification.LogMessage.Exception);
+        await Assert.That(_logger.Entries[0])
+            .Member(entry => entry.LogLevel, level => level.IsEqualTo(expectedLevel))
+            .And.Member(
+                entry => entry.Message,
+                message => message.IsEqualTo($"Discord: [{notification.LogMessage.Source}] {notification.LogMessage.Message}"))
+            .And.Member(entry => entry.Exception, exception => exception.IsEqualTo(notification.LogMessage.Exception));
     }
 
-    [Fact]
-    public async Task Handle_RedirectLogMessageToLogger_GatewayReconnectException_ChangesLogLevel()
+    [Test]
+    public async Task Handle_RedirectLogMessageToLogger_GatewayReconnectException_ChangesLogLevel(
+        CancellationToken cancellationToken)
     {
         // Arrange
         var notification = new LogNotification
@@ -53,28 +59,32 @@ public sealed class RedirectLogMessageToLoggerHandlerTests
         const LogLevel expectedLevel = LogLevel.Information;
 
         // Act
-        await _sut.Handle(notification, TestContext.Current.CancellationToken);
+        await _sut.Handle(notification, cancellationToken: cancellationToken);
 
         // Assert
-        var logEntry = _logger.Entries[0];
-        logEntry.LogLevel.Should().Be(expectedLevel);
-        logEntry.Message.Should().Be($"Discord: [{notification.LogMessage.Source}] {notification.LogMessage.Message}");
-        logEntry.Exception.Should().Be(notification.LogMessage.Exception);
+        await Assert.That(_logger.Entries[0])
+            .Member(entry => entry.LogLevel, level => level.IsEqualTo(expectedLevel))
+            .And.Member(
+                entry => entry.Message,
+                message => message.IsEqualTo($"Discord: [{notification.LogMessage.Source}] {notification.LogMessage.Message}"))
+            .And.Member(entry => entry.Exception, exception => exception.IsEqualTo(notification.LogMessage.Exception));
     }
 
-    [Fact]
-    public async Task Handle_RedirectLogMessageToLogger_NullMessage()
+    [Test]
+    public async Task Handle_RedirectLogMessageToLogger_NullMessage(CancellationToken cancellationToken)
     {
         // Arrange
         var notification = new LogNotification { LogMessage = new LogMessage(LogSeverity.Info, "source1", null) };
 
         // Act
-        await _sut.Handle(notification, TestContext.Current.CancellationToken);
+        await _sut.Handle(notification, cancellationToken: cancellationToken);
 
         // Assert
-        var logEntry = _logger.Entries[0];
-        logEntry.LogLevel.Should().Be(LogLevel.Information);
-        logEntry.Message.Should().Be($"Discord: [{notification.LogMessage.Source}] ");
-        logEntry.Exception.Should().Be(notification.LogMessage.Exception);
+        await Assert.That(_logger.Entries[0])
+            .Member(entry => entry.LogLevel, level => level.IsEqualTo(LogLevel.Information))
+            .And.Member(
+                entry => entry.Message,
+                message => message.IsEqualTo($"Discord: [{notification.LogMessage.Source}] "))
+            .And.Member(entry => entry.Exception, exception => exception.IsNull());
     }
 }

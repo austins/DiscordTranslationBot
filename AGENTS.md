@@ -3,7 +3,7 @@
 ## Commands
 
 - `dotnet build` is the lint: analyzers run in the build and warnings are errors.
-- `dotnet test`; one class: `dotnet test -- --filter-class "*TranslateSlashCommandHandlerTests"`.
+- `dotnet test`; one class: `dotnet test --treenode-filter "/*/*/TranslateSlashCommandHandlerTests/*"`.
 
 ## Architecture
 
@@ -22,6 +22,8 @@
 
 ## Tests
 
-- xUnit v3 on Microsoft.Testing.Platform, NSubstitute, AwesomeAssertions (`.Should()`).
+- TUnit on Microsoft.Testing.Platform. Use `await Assert.That(...)` and TUnit.Mocks.
 - `Method_Scenario_Expected` names, `// Arrange` / `// Act` / `// Assert`, class under test in `_sut`.
-- Use `LoggerFake<T>` for loggers.
+- Keep test classes internal and test methods public. Take a `CancellationToken cancellationToken` parameter when
+  the test or hook calls a cancellable API.
+- Use `Mock.Logger<T>()` for loggers.

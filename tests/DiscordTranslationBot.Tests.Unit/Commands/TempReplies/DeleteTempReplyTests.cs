@@ -5,23 +5,23 @@ using DiscordTranslationBot.Extensions;
 
 namespace DiscordTranslationBot.Tests.Unit.Commands.TempReplies;
 
-public sealed class DeleteTempReplyTests
+internal sealed class DeleteTempReplyTests
 {
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void Valid_ValidatesWithoutErrors(bool hasReactionInfo)
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Valid_ValidatesWithoutErrors(bool hasReactionInfo)
     {
         // Arrange
         var command = new DeleteTempReply
         {
-            Reply = Substitute.For<IUserMessage>(),
+            Reply = IUserMessage.Mock(),
             SourceMessageId = 1UL,
             ReactionInfo = hasReactionInfo
                 ? new ReactionInfo
                 {
                     UserId = 1,
-                    Emote = Substitute.For<IEmote>(),
+                    Emote = IEmote.Mock(),
                 }
                 : null,
         };
@@ -30,12 +30,12 @@ public sealed class DeleteTempReplyTests
         var isValid = command.TryValidate(out var validationResults);
 
         // Assert
-        isValid.Should().BeTrue();
-        validationResults.Should().BeEmpty();
+        await Assert.That(isValid).IsTrue();
+        await Assert.That(validationResults).IsEmpty();
     }
 
-    [Fact]
-    public void Invalid_Reply_HasValidationError()
+    [Test]
+    public async Task Invalid_Reply_HasValidationError()
     {
         // Arrange
         var command = new DeleteTempReply
@@ -45,7 +45,7 @@ public sealed class DeleteTempReplyTests
             ReactionInfo = new ReactionInfo
             {
                 UserId = 1,
-                Emote = Substitute.For<IEmote>(),
+                Emote = IEmote.Mock(),
             },
         };
 
@@ -53,9 +53,9 @@ public sealed class DeleteTempReplyTests
         var isValid = command.TryValidate(out var validationResults);
 
         // Assert
-        isValid.Should().BeFalse();
+        await Assert.That(isValid).IsFalse();
 
-        validationResults.Should().ContainSingle();
-        validationResults[0].MemberNames.Should().ContainSingle().Which.Should().Be(nameof(command.Reply));
+        await Assert.That(validationResults).HasSingleItem();
+        await Assert.That(validationResults[0].MemberNames).HasSingleItem().Item.IsEqualTo(nameof(command.Reply));
     }
 }

@@ -7,19 +7,19 @@ using System.Collections.Frozen;
 
 namespace DiscordTranslationBot.Tests.Unit.Notifications.Handlers;
 
-public sealed class RegisterDiscordCommandsHandlerTests
+internal sealed class RegisterDiscordCommandsHandlerTests : IDisposable
 {
     private const int ExpectedMessageCommandCount = 2;
     private const int ExpectedSlashCommandCount = 1;
-    private readonly IDiscordClient _client;
+    private readonly IDiscordClientMock _client;
     private readonly RegisterDiscordCommandsHandler _sut;
-    private readonly ITranslationProvider _translationProvider;
+    private readonly ITranslationProviderMock _translationProvider;
 
     public RegisterDiscordCommandsHandlerTests()
     {
-        _client = Substitute.For<IDiscordClient>();
+        _client = IDiscordClient.Mock();
 
-        _translationProvider = Substitute.For<ITranslationProvider>();
+        _translationProvider = ITranslationProvider.Mock();
         _translationProvider.TranslateCommandLangCodes.Returns([]);
 
         var supportedLanguage = new SupportedLanguage("en", "English");
@@ -28,92 +28,96 @@ public sealed class RegisterDiscordCommandsHandlerTests
             new Dictionary<string, string> { { supportedLanguage.LangCode, supportedLanguage.Name } }
                 .ToFrozenDictionary());
 
-        var translationProviderFactory = Substitute.For<ITranslationProviderFactory>();
+        var translationProviderFactory = ITranslationProviderFactory.Mock();
         translationProviderFactory.GetSupportedLanguagesForOptions().Returns([supportedLanguage]);
 
         _sut = new RegisterDiscordCommandsHandler(
-            _client,
-            translationProviderFactory,
-            new LoggerFake<RegisterDiscordCommandsHandler>());
+            _client.Object,
+            translationProviderFactory.Object,
+            Mock.Logger<RegisterDiscordCommandsHandler>());
     }
 
-    [Fact]
-    public async Task Handle_JoinedGuildNotification_Success()
+    public void Dispose()
+    {
+        ((IDisposable)_client).Dispose();
+    }
+
+    [Test]
+    public async Task Handle_JoinedGuildNotification_Success(CancellationToken cancellationToken)
     {
         // Arrange
-        var notification = new JoinedGuildNotification { Guild = Substitute.For<IGuild>() };
+        var guild = IGuild.Mock();
+        var notification = new JoinedGuildNotification { Guild = guild.Object };
 
         // Act
-        await _sut.Handle(notification, TestContext.Current.CancellationToken);
+        await _sut.Handle(notification, cancellationToken: cancellationToken);
 
         // Assert
-        await _client.DidNotReceive().GetGuildsAsync(options: Arg.Any<RequestOptions>());
+        _client.GetGuildsAsync(CacheMode.AllowDownload, options: Any()).WasNeverCalled();
 
-        await notification
-            .Guild.Received(1)
+        guild
             .BulkOverwriteApplicationCommandsAsync(
-                Arg.Is<ApplicationCommandProperties[]>(x =>
+                Is<ApplicationCommandProperties[]>(x =>
                     x.Count(y => y is MessageCommandProperties) == ExpectedMessageCommandCount
                     && x.Count(y => y is SlashCommandProperties) == ExpectedSlashCommandCount),
-                Arg.Any<RequestOptions>());
+                Any())
+            .WasCalled(Times.Once);
     }
 
-    [Fact]
-    public async Task Handle_ReadyNotification_Success()
+    [Test]
+    public async Task Handle_ReadyNotification_Success(CancellationToken cancellationToken)
     {
         // Arrange
-        var guild = Substitute.For<IGuild>();
-        _client.GetGuildsAsync(options: Arg.Any<RequestOptions>()).Returns([guild]);
+        var guild = IGuild.Mock();
+        _client.GetGuildsAsync(CacheMode.AllowDownload, options: Any()).Returns([guild.Object]);
 
         var notification = new ReadyNotification();
 
         // Act
-        await _sut.Handle(notification, TestContext.Current.CancellationToken);
+        await _sut.Handle(notification, cancellationToken: cancellationToken);
 
         // Assert
-        await _client.Received(1).GetGuildsAsync(options: Arg.Any<RequestOptions>());
+        _client.GetGuildsAsync(CacheMode.AllowDownload, options: Any()).WasCalled(Times.Once);
 
-        await guild
-            .Received(1)
+        guild
             .BulkOverwriteApplicationCommandsAsync(
-                Arg.Is<ApplicationCommandProperties[]>(x =>
+                Is<ApplicationCommandProperties[]>(x =>
                     x.Count(y => y is MessageCommandProperties) == ExpectedMessageCommandCount
                     && x.Count(y => y is SlashCommandProperties) == ExpectedSlashCommandCount),
-                Arg.Any<RequestOptions>());
+                Any())
+            .WasCalled(Times.Once);
     }
 
-    [Fact]
-    public async Task Handle_ReadyNotification_OnlyRegistersOnce()
+    [Test]
+    public async Task Handle_ReadyNotification_OnlyRegistersOnce(CancellationToken cancellationToken)
     {
         // Arrange
-        var guild = Substitute.For<IGuild>();
-        _client.GetGuildsAsync(options: Arg.Any<RequestOptions>()).Returns([guild]);
+        var guild = IGuild.Mock();
+        _client.GetGuildsAsync(CacheMode.AllowDownload, options: Any()).Returns([guild.Object]);
 
         // Act
-        await _sut.Handle(new ReadyNotification(), TestContext.Current.CancellationToken);
-        await _sut.Handle(new ReadyNotification(), TestContext.Current.CancellationToken);
+        await _sut.Handle(new ReadyNotification(), cancellationToken: cancellationToken);
+        await _sut.Handle(new ReadyNotification(), cancellationToken: cancellationToken);
 
         // Assert
-        await _client.Received(1).GetGuildsAsync(options: Arg.Any<RequestOptions>());
+        _client.GetGuildsAsync(CacheMode.AllowDownload, options: Any()).WasCalled(Times.Once);
 
-        await guild
-            .ReceivedWithAnyArgs(1)
-            .BulkOverwriteApplicationCommandsAsync(default!, Arg.Any<RequestOptions>());
+        guild.BulkOverwriteApplicationCommandsAsync(Any(), Any()).WasCalled(Times.Once);
     }
 
-    [Fact]
-    public async Task Handle_ReadyNotification_NoGuilds_Returns()
+    [Test]
+    public async Task Handle_ReadyNotification_NoGuilds_Returns(CancellationToken cancellationToken)
     {
         // Arrange
-        _client.GetGuildsAsync(options: Arg.Any<RequestOptions>()).Returns([]);
+        _client.GetGuildsAsync(CacheMode.AllowDownload, options: Any()).Returns([]);
 
         var notification = new ReadyNotification();
 
         // Act
-        await _sut.Handle(notification, TestContext.Current.CancellationToken);
+        await _sut.Handle(notification, cancellationToken: cancellationToken);
 
         // Assert
-        _ = _translationProvider.DidNotReceive().TranslateCommandLangCodes;
-        _ = _translationProvider.DidNotReceive().SupportedLanguages;
+        _translationProvider.TranslateCommandLangCodes.WasNeverCalled();
+        _translationProvider.SupportedLanguages.WasNeverCalled();
     }
 }

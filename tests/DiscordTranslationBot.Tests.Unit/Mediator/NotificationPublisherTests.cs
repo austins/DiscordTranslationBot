@@ -6,19 +6,19 @@ using System.ComponentModel.DataAnnotations;
 
 namespace DiscordTranslationBot.Tests.Unit.Mediator;
 
-public sealed class NotificationPublisherTests
+internal sealed class NotificationPublisherTests
 {
-    private readonly LoggerFake<NotificationPublisher> _logger;
+    private readonly MockLogger<NotificationPublisher> _logger;
     private readonly NotificationPublisher _sut;
 
     public NotificationPublisherTests()
     {
-        _logger = new LoggerFake<NotificationPublisher>();
+        _logger = Mock.Logger<NotificationPublisher>();
         _sut = new NotificationPublisher(_logger);
     }
 
-    [Fact]
-    public async Task Publish_ValidNotification_Success()
+    [Test]
+    public async Task Publish_ValidNotification_Success(CancellationToken cancellationToken)
     {
         // Arrange
         var handlers = new NotificationHandlers<NotificationFake>(
@@ -28,24 +28,20 @@ public sealed class NotificationPublisherTests
         var notification = new NotificationFake { Value = 1 };
 
         // Act + Assert
-        await _sut
-            .Awaiting(x => x.Publish(handlers, notification, TestContext.Current.CancellationToken))
-            .Should()
-            .NotThrowAsync();
+        await Assert.That(async () => await _sut.Publish(handlers, notification, cancellationToken)).ThrowsNothing();
 
         var notificationName = notification.GetType().Name;
 
-        _logger.Entries.Count.Should().Be(1);
+        await Assert.That(_logger.Entries.Count).IsEqualTo(1);
 
         var handlersExecutedLog = _logger.Entries[0];
-        handlersExecutedLog.LogLevel.Should().Be(LogLevel.Debug);
-        handlersExecutedLog
-            .Message.Should()
-            .StartWith($"Executed notification handler(s) for '{notificationName}'. Elapsed time:");
+        await Assert.That(handlersExecutedLog.LogLevel).IsEqualTo(LogLevel.Debug);
+        await Assert.That(handlersExecutedLog.Message)
+            .StartsWith($"Executed notification handler(s) for '{notificationName}'. Elapsed time:");
     }
 
-    [Fact]
-    public async Task Publish_LogNotification_DoesNotLogPublishInfo()
+    [Test]
+    public async Task Publish_LogNotification_DoesNotLogPublishInfo(CancellationToken cancellationToken)
     {
         // Arrange
         var handlers = new NotificationHandlers<LogNotification>(
@@ -58,16 +54,13 @@ public sealed class NotificationPublisherTests
         };
 
         // Act + Assert
-        await _sut
-            .Awaiting(x => x.Publish(handlers, notification, TestContext.Current.CancellationToken))
-            .Should()
-            .NotThrowAsync();
+        await Assert.That(async () => await _sut.Publish(handlers, notification, cancellationToken)).ThrowsNothing();
 
-        _logger.Entries.Should().BeEmpty();
+        await Assert.That(_logger.Entries).IsEmpty();
     }
 
-    [Fact]
-    public async Task Publish_InvalidNotification_Throws()
+    [Test]
+    public async Task Publish_InvalidNotification_Throws(CancellationToken cancellationToken)
     {
         // Arrange
         var handlers = new NotificationHandlers<NotificationFake>(
@@ -77,10 +70,8 @@ public sealed class NotificationPublisherTests
         var notification = new NotificationFake { Value = null };
 
         // Act + Assert
-        await _sut
-            .Awaiting(x => x.Publish(handlers, notification, TestContext.Current.CancellationToken))
-            .Should()
-            .ThrowAsync<MessageValidationException>();
+        await Assert.That(async () => await _sut.Publish(handlers, notification, cancellationToken))
+            .Throws<MessageValidationException>();
     }
 
     private sealed class NotificationFake : INotification

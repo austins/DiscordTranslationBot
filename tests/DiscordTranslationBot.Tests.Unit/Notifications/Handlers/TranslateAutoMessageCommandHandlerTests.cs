@@ -6,86 +6,91 @@ using DiscordTranslationBot.Providers.Translation;
 using DiscordTranslationBot.Providers.Translation.Models;
 using DiscordTranslationBot.Services;
 using System.Collections.Frozen;
-using IMessage = Discord.IMessage;
 
 namespace DiscordTranslationBot.Tests.Unit.Notifications.Handlers;
 
-public sealed class TranslateAutoMessageCommandHandlerTests
+internal sealed class TranslateAutoMessageCommandHandlerTests : IDisposable
 {
     private const string ReplyText = "test";
     private const ulong BotUserId = 1UL;
-    private readonly ITranslationProviderFactory _translationProviderFactory;
-    private readonly IMessageCommandInteraction _interaction;
-    private readonly IMessage _message;
+    private readonly IDiscordClientMock _client;
+    private readonly ITranslationProviderFactoryMock _translationProviderFactory;
+    private readonly IMessageCommandInteractionMock _interaction;
+    private readonly IMessageCommandInteractionDataMock _data;
+    private readonly IMessageMock _message;
+    private readonly IUserMock _author;
     private readonly MessageCommandExecutedNotification _notification;
-    private readonly ITranslationRateLimiter _rateLimiter;
+    private readonly ITranslationRateLimiterMock _rateLimiter;
     private readonly TranslateAutoMessageCommandHandler _sut;
 
     public TranslateAutoMessageCommandHandlerTests()
     {
-        var client = Substitute.For<IDiscordClient>();
-        client.CurrentUser.Id.Returns(BotUserId);
+        _client = IDiscordClient.Mock();
+        var currentUser = ISelfUser.Mock();
+        currentUser.Id.Returns(BotUserId);
+        _client.CurrentUser.Returns(currentUser.Object);
 
-        _translationProviderFactory = Substitute.For<ITranslationProviderFactory>();
+        _translationProviderFactory = ITranslationProviderFactory.Mock();
 
-        _message = Substitute.For<IMessage>();
-        _message.Author.Id.Returns(2UL);
-        _message.Channel.Returns(Substitute.For<IMessageChannel>());
+        _author = IUser.Mock();
+        _author.Id.Returns(2UL);
 
-        var messageHelper = Substitute.For<IMessageHelper>();
+        _message = IMessage.Mock();
+        _message.Author.Returns(_author.Object);
+        _message.Channel.Returns(IMessageChannel.Mock().Object);
+
+        var messageHelper = IMessageHelper.Mock();
         messageHelper
-            .BuildTranslationReplyWithReference(_message, Arg.Any<TranslationResult>(), Arg.Any<ulong?>())
+            .BuildTranslationReplyWithReference(Is(_message.Object), Any(), Any())
             .Returns(ReplyText);
 
-        var data = Substitute.For<IMessageCommandInteractionData>();
-        data.Name.Returns(MessageCommandConstants.TranslateAuto.CommandName);
-        data.Message.Returns(_message);
+        _data = IMessageCommandInteractionData.Mock();
+        _data.Name.Returns(MessageCommandConstants.TranslateAuto.CommandName);
+        _data.Message.Returns(_message.Object);
 
-        _interaction = Substitute.For<IMessageCommandInteraction>();
-        _interaction.Data.Returns(data);
+        _interaction = IMessageCommandInteraction.Mock();
+        _interaction.Data.Returns(_data.Object);
 
-        _notification = new MessageCommandExecutedNotification { Interaction = _interaction };
+        _notification = new MessageCommandExecutedNotification { Interaction = _interaction.Object };
 
-        _rateLimiter = Substitute.For<ITranslationRateLimiter>();
-        _rateLimiter.TryAcquire(Arg.Any<ulong>()).Returns(true);
+        _rateLimiter = ITranslationRateLimiter.Mock();
+        _rateLimiter.TryAcquire(Any()).Returns(true);
 
         _sut = new TranslateAutoMessageCommandHandler(
-            client,
-            _translationProviderFactory,
-            messageHelper,
-            _rateLimiter,
-            new LoggerFake<TranslateAutoMessageCommandHandler>());
+            _client.Object,
+            _translationProviderFactory.Object,
+            messageHelper.Object,
+            _rateLimiter.Object,
+            Mock.Logger<TranslateAutoMessageCommandHandler>());
     }
 
-    [Fact]
-    public async Task Handle_MessageCommandExecutedNotification_Returns_WhenRateLimited()
+    public void Dispose()
+    {
+        ((IDisposable)_client).Dispose();
+    }
+
+    [Test]
+    public async Task Handle_MessageCommandExecutedNotification_Returns_WhenRateLimited(CancellationToken cancellationToken)
     {
         // Arrange
         _message.Content.Returns("text");
-        _rateLimiter.TryAcquire(Arg.Any<ulong>()).Returns(false);
+        _rateLimiter.TryAcquire(Any()).Returns(false);
 
         // Act
-        await _sut.Handle(_notification, TestContext.Current.CancellationToken);
+        await _sut.Handle(_notification, cancellationToken: cancellationToken);
 
         // Assert
-        await _interaction
-            .Received(1)
-            .RespondAsync(
-                $"{NeoSmart.Unicode.Emoji.Warning} {ITranslationRateLimiter.RateLimitedMessage}",
-                ephemeral: true,
-                options: Arg.Any<RequestOptions>());
-
-        await _interaction.DidNotReceiveWithAnyArgs().DeferAsync();
-
-        await _translationProviderFactory
-            .DidNotReceiveWithAnyArgs()
-            .TranslateAsync(default!, TestContext.Current.CancellationToken);
+        VerifyEphemeralResponse($"{NeoSmart.Unicode.Emoji.Warning} {ITranslationRateLimiter.RateLimitedMessage}");
+        _interaction.DeferAsync(AnyArgs()).WasNeverCalled();
+        _translationProviderFactory.TranslateAsync(AnyArgs()).WasNeverCalled();
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Handle_MessageCommandExecutedNotification_Success(bool exactSupportedLanguage)
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Handle_MessageCommandExecutedNotification_Success(
+        bool exactSupportedLanguage,
+        CancellationToken cancellationToken)
     {
         // Arrange
         _message.Content.Returns("text");
@@ -93,10 +98,7 @@ public sealed class TranslateAutoMessageCommandHandlerTests
 
         var supportedLanguage = new SupportedLanguage(exactSupportedLanguage ? "en-US" : "en", "English");
 
-        Func<ITranslationProvider, CancellationToken, Task<TranslationOutcome>>? action = null;
-        _translationProviderFactory
-            .WhenForAnyArgs(x => x.TranslateAsync(default!, TestContext.Current.CancellationToken))
-            .Do(x => action = x.Arg<Func<ITranslationProvider, CancellationToken, Task<TranslationOutcome>>>());
+        var action = Any<Func<ITranslationProvider, CancellationToken, Task<TranslationOutcome>>>();
 
         var expectedTranslationResult = new TranslationResult
         {
@@ -108,97 +110,84 @@ public sealed class TranslateAutoMessageCommandHandlerTests
         };
 
         _translationProviderFactory
-            .TranslateAsync(default!, TestContext.Current.CancellationToken)
-            .ReturnsForAnyArgs(new TranslationOutcome(expectedTranslationResult));
+            .TranslateAsync(action, Any())
+            .Returns(new TranslationOutcome(expectedTranslationResult));
 
-        var translationProvider = Substitute.For<ITranslationProvider>();
+        var translationProvider = ITranslationProvider.Mock();
         translationProvider.SupportedLanguages.Returns(
             new Dictionary<string, string> { { supportedLanguage.LangCode, supportedLanguage.Name } }
                 .ToFrozenDictionary());
 
         translationProvider
-            .TranslateAsync(supportedLanguage, Arg.Any<string>(), TestContext.Current.CancellationToken)
+            .TranslateAsync(supportedLanguage, Any(), cancellationToken: cancellationToken, sourceLangCode: IsNull<string?>())
             .Returns(new TranslationOutcome(expectedTranslationResult));
 
         // Act
-        await _sut.Handle(_notification, TestContext.Current.CancellationToken);
-        var translationResult = await action!(translationProvider, TestContext.Current.CancellationToken);
+        await _sut.Handle(_notification, cancellationToken: cancellationToken);
+        var translationResult = await action.Latest!(translationProvider.Object, cancellationToken);
 
         // Assert
-        await _translationProviderFactory
-            .ReceivedWithAnyArgs(1)
-            .TranslateAsync(default!, TestContext.Current.CancellationToken);
-        await _interaction.Received(1).DeferAsync(true, Arg.Any<RequestOptions>());
-        await _interaction.Received(1).FollowupAsync(ReplyText, ephemeral: true, options: Arg.Any<RequestOptions>());
+        _translationProviderFactory.TranslateAsync(AnyArgs()).WasCalled(Times.Once);
+        _interaction.DeferAsync(true, Any()).WasCalled(Times.Once);
+        VerifyEphemeralFollowup(ReplyText);
 
-        _ = translationProvider.Received(exactSupportedLanguage ? 1 : 2).SupportedLanguages;
-        translationResult.Value.Should().BeSameAs(expectedTranslationResult);
-        await translationProvider
-            .Received(1)
-            .TranslateAsync(supportedLanguage, Arg.Any<string>(), TestContext.Current.CancellationToken);
+        translationProvider.SupportedLanguages.WasCalled(Times.Exactly(exactSupportedLanguage ? 1 : 2));
+        await Assert.That(translationResult.Value).IsSameReferenceAs(expectedTranslationResult);
+        translationProvider
+            .TranslateAsync(supportedLanguage, Any(), cancellationToken: cancellationToken, sourceLangCode: IsNull<string?>())
+            .WasCalled(Times.Once);
     }
 
-    [Fact]
-    public async Task Handle_MessageCommandExecutedNotification_NotTranslateAutoCommand_Returns()
+    [Test]
+    public async Task Handle_MessageCommandExecutedNotification_NotTranslateAutoCommand_Returns(
+        CancellationToken cancellationToken)
     {
         // Arrange
-        _interaction.Data.Name.Returns("not_the_translate_auto_command");
+        _data.Name.Returns("not_the_translate_auto_command");
 
         // Act
-        await _sut.Handle(_notification, TestContext.Current.CancellationToken);
+        await _sut.Handle(_notification, cancellationToken: cancellationToken);
 
         // Assert
-        _ = _notification.Interaction.Data.Received(1).Name;
-        await _notification.Interaction.DidNotReceiveWithAnyArgs().RespondAsync();
-        await _notification.Interaction.DidNotReceiveWithAnyArgs().DeferAsync();
+        _data.Name.WasCalled(Times.Once);
+        _interaction.RespondAsync(AnyArgs()).WasNeverCalled();
+        _interaction.DeferAsync(AnyArgs()).WasNeverCalled();
     }
 
-    [Fact]
-    public async Task Handle_MessageCommandExecutedNotification_Returns_WhenSanitizedMessageIsEmpty()
+    [Test]
+    public async Task Handle_MessageCommandExecutedNotification_Returns_WhenSanitizedMessageIsEmpty(
+        CancellationToken cancellationToken)
     {
         // Arrange
         _message.Content.Returns(string.Empty);
 
         // Act
-        await _sut.Handle(_notification, TestContext.Current.CancellationToken);
+        await _sut.Handle(_notification, cancellationToken: cancellationToken);
 
         // Assert
-        await _interaction.DidNotReceive().DeferAsync(Arg.Any<bool>(), Arg.Any<RequestOptions>());
-
-        await _interaction
-            .Received(1)
-            .RespondAsync(
-                $"{NeoSmart.Unicode.Emoji.Warning} No text to translate.",
-                ephemeral: true,
-                options: Arg.Any<RequestOptions>());
-
-        await _translationProviderFactory
-            .DidNotReceiveWithAnyArgs()
-            .TranslateAsync(default!, TestContext.Current.CancellationToken);
+        _interaction.DeferAsync(AnyArgs()).WasNeverCalled();
+        VerifyEphemeralResponse($"{NeoSmart.Unicode.Emoji.Warning} No text to translate.");
+        _translationProviderFactory.TranslateAsync(AnyArgs()).WasNeverCalled();
     }
 
-    [Fact]
-    public async Task Handle_MessageCommandExecutedNotification_Returns_WhenTranslatingBotMessage()
+    [Test]
+    public async Task Handle_MessageCommandExecutedNotification_Returns_WhenTranslatingBotMessage(
+        CancellationToken cancellationToken)
     {
         // Arrange
-        _message.Author.Id.Returns(BotUserId);
+        _author.Id.Returns(BotUserId);
 
         // Act
-        await _sut.Handle(_notification, TestContext.Current.CancellationToken);
+        await _sut.Handle(_notification, cancellationToken: cancellationToken);
 
         // Assert
-        await _interaction.DidNotReceive().DeferAsync(Arg.Any<bool>(), Arg.Any<RequestOptions>());
-
-        await _interaction
-            .Received(1)
-            .RespondAsync(
-                $"{NeoSmart.Unicode.Emoji.NoEntry} Translating this bot's messages isn't allowed.",
-                ephemeral: true,
-                options: Arg.Any<RequestOptions>());
+        _interaction.DeferAsync(AnyArgs()).WasNeverCalled();
+        VerifyEphemeralResponse($"{NeoSmart.Unicode.Emoji.NoEntry} Translating this bot's messages isn't allowed.");
     }
 
-    [Fact]
-    public async Task Handle_MessageCommandExecutedNotification_Returns_IfNoProviderSupportsLocale()
+    [Test]
+    public async Task Handle_MessageCommandExecutedNotification_Returns_IfNoProviderSupportsLocale(
+        CancellationToken cancellationToken)
     {
         // Arrange
         _message.Content.Returns("text");
@@ -206,43 +195,32 @@ public sealed class TranslateAutoMessageCommandHandlerTests
         const string userLocale = "en-US";
         _interaction.UserLocale.Returns(userLocale);
 
-        Func<ITranslationProvider, CancellationToken, Task<TranslationOutcome>>? action = null;
-        _translationProviderFactory
-            .WhenForAnyArgs(x => x.TranslateAsync(default!, TestContext.Current.CancellationToken))
-            .Do(x => action = x.Arg<Func<ITranslationProvider, CancellationToken, Task<TranslationOutcome>>>());
+        var action = Any<Func<ITranslationProvider, CancellationToken, Task<TranslationOutcome>>>();
 
         _translationProviderFactory
-            .TranslateAsync(default!, TestContext.Current.CancellationToken)
-            .ReturnsForAnyArgs(new TranslationOutcome(new UnsupportedTargetLanguage("provider")));
+            .TranslateAsync(action, Any())
+            .Returns(new TranslationOutcome(new UnsupportedTargetLanguage("provider")));
 
-        var translationProvider = Substitute.For<ITranslationProvider>();
+        var translationProvider = ITranslationProvider.Mock();
         translationProvider.SupportedLanguages.Returns([]);
 
         // Act
-        await _sut.Handle(_notification, TestContext.Current.CancellationToken);
-        var translationResult = await action!(translationProvider, TestContext.Current.CancellationToken);
+        await _sut.Handle(_notification, cancellationToken: cancellationToken);
+        var translationResult = await action.Latest!(translationProvider.Object, cancellationToken);
 
         // Assert
-        await _translationProviderFactory
-            .ReceivedWithAnyArgs(1)
-            .TranslateAsync(default!, TestContext.Current.CancellationToken);
+        _translationProviderFactory.TranslateAsync(AnyArgs()).WasCalled(Times.Once);
+        VerifyEphemeralFollowup(
+            $"{NeoSmart.Unicode.Emoji.NoEntry} Your locale {userLocale} isn't supported for translation via this action.");
 
-        await _interaction
-            .Received(1)
-            .FollowupAsync(
-                $"{NeoSmart.Unicode.Emoji.NoEntry} Your locale {userLocale} isn't supported for translation via this action.",
-                ephemeral: true,
-                options: Arg.Any<RequestOptions>());
-
-        _ = translationProvider.Received(2).SupportedLanguages;
-        translationResult.Value.Should().BeOfType<UnsupportedTargetLanguage>();
-        await translationProvider
-            .DidNotReceiveWithAnyArgs()
-            .TranslateAsync(default!, default!, TestContext.Current.CancellationToken);
+        translationProvider.SupportedLanguages.WasCalled(Times.Exactly(2));
+        await Assert.That(translationResult.Value?.GetType()).IsEqualTo(typeof(UnsupportedTargetLanguage));
+        translationProvider.TranslateAsync(AnyArgs()).WasNeverCalled();
     }
 
-    [Fact]
-    public async Task Handle_MessageCommandExecutedNotification_Returns_WhenTranslatedTextIsSame()
+    [Test]
+    public async Task Handle_MessageCommandExecutedNotification_Returns_WhenTranslatedTextIsSame(
+        CancellationToken cancellationToken)
     {
         // Arrange
         const string text = "text";
@@ -253,8 +231,8 @@ public sealed class TranslateAutoMessageCommandHandlerTests
         var supportedLanguage = new SupportedLanguage("en", "English");
 
         _translationProviderFactory
-            .TranslateAsync(default!, TestContext.Current.CancellationToken)
-            .ReturnsForAnyArgs(
+            .TranslateAsync(AnyArgs())
+            .Returns(
                 new TranslationOutcome(new TranslationResult
                 {
                     DetectedLanguageCode = "fr",
@@ -265,25 +243,20 @@ public sealed class TranslateAutoMessageCommandHandlerTests
                 }));
 
         // Act
-        await _sut.Handle(_notification, TestContext.Current.CancellationToken);
+        await _sut.Handle(_notification, cancellationToken: cancellationToken);
 
         // Assert
-        await _translationProviderFactory
-            .ReceivedWithAnyArgs(1)
-            .TranslateAsync(default!, TestContext.Current.CancellationToken);
-
-        await _interaction
-            .Received(1)
-            .FollowupAsync(
-                $"{NeoSmart.Unicode.Emoji.Warning} The message couldn't be translated. It might already be in your language or the translator failed to detect its source language.",
-                ephemeral: true,
-                options: Arg.Any<RequestOptions>());
+        _translationProviderFactory.TranslateAsync(AnyArgs()).WasCalled(Times.Once);
+        VerifyEphemeralFollowup(
+            $"{NeoSmart.Unicode.Emoji.Warning} The message couldn't be translated. It might already be in your language or the translator failed to detect its source language.");
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Handle_MessageCommandExecutedNotification_TranslationFails_SendsGenericReply(bool throws)
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task Handle_MessageCommandExecutedNotification_TranslationFails_SendsGenericReply(
+        bool throws,
+        CancellationToken cancellationToken)
     {
         // Arrange
         const string text = "text";
@@ -292,24 +265,50 @@ public sealed class TranslateAutoMessageCommandHandlerTests
         _interaction.UserLocale.Returns("en-US");
 
         _translationProviderFactory
-            .TranslateAsync(default!, TestContext.Current.CancellationToken)
-            .ReturnsForAnyArgs(_ => throws
+            .TranslateAsync(AnyArgs())
+            .ReturnsAsync(throws
                 ? Task.FromException<TranslationOutcome>(new InvalidOperationException())
                 : Task.FromResult<TranslationOutcome>(new ProviderFailure("Internal provider detail.")));
 
         // Act
-        await _sut.Handle(_notification, TestContext.Current.CancellationToken);
+        await _sut.Handle(_notification, cancellationToken: cancellationToken);
 
         // Assert
-        await _translationProviderFactory
-            .ReceivedWithAnyArgs(1)
-            .TranslateAsync(default!, TestContext.Current.CancellationToken);
+        _translationProviderFactory.TranslateAsync(AnyArgs()).WasCalled(Times.Once);
+        VerifyEphemeralFollowup($"{NeoSmart.Unicode.Emoji.Warning} Failed to translate text. Please try again.");
+    }
 
-        await _interaction
-            .Received(1)
-            .FollowupAsync(
-                $"{NeoSmart.Unicode.Emoji.Warning} Failed to translate text. Please try again.",
+    private void VerifyEphemeralResponse(string text)
+    {
+        _interaction
+            .RespondAsync(
+                text,
+                embeds: IsNull<Embed[]>(),
+                isTTS: false,
                 ephemeral: true,
-                options: Arg.Any<RequestOptions>());
+                allowedMentions: IsNull<AllowedMentions>(),
+                components: IsNull<MessageComponent>(),
+                embed: IsNull<Embed>(),
+                options: Any(),
+                poll: IsNull<PollProperties>(),
+                flags: MessageFlags.None)
+            .WasCalled(Times.Once);
+    }
+
+    private void VerifyEphemeralFollowup(string text)
+    {
+        _interaction
+            .FollowupAsync(
+                text,
+                embeds: IsNull<Embed[]>(),
+                isTTS: false,
+                ephemeral: true,
+                allowedMentions: IsNull<AllowedMentions>(),
+                components: IsNull<MessageComponent>(),
+                embed: IsNull<Embed>(),
+                options: Any(),
+                poll: IsNull<PollProperties>(),
+                flags: MessageFlags.None)
+            .WasCalled(Times.Once);
     }
 }

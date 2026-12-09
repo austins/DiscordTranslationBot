@@ -5,46 +5,46 @@ using IMessage = Mediator.IMessage;
 
 namespace DiscordTranslationBot.Tests.Unit.Mediator;
 
-public sealed class MessageElapsedTimeLoggingBehaviorTests
+internal sealed class MessageElapsedTimeLoggingBehaviorTests
 {
-    private readonly LoggerFake<MessageElapsedTimeLoggingBehavior<IMessage, bool>> _logger;
+    private readonly MockLogger<MessageElapsedTimeLoggingBehavior<IMessage, bool>> _logger;
     private readonly MessageElapsedTimeLoggingBehavior<IMessage, bool> _sut;
 
     public MessageElapsedTimeLoggingBehaviorTests()
     {
-        _logger = new LoggerFake<MessageElapsedTimeLoggingBehavior<IMessage, bool>>();
+        _logger = Mock.Logger<MessageElapsedTimeLoggingBehavior<IMessage, bool>>();
         _sut = new MessageElapsedTimeLoggingBehavior<IMessage, bool>(_logger);
     }
 
-    [Fact]
-    public async Task Handle_Success_Logs()
+    [Test]
+    public async Task Handle_Success_Logs(CancellationToken cancellationToken)
     {
         // Arrange
-        var message = Substitute.For<IMessage>();
+        var message = IMessage.Mock().Object;
 
         // Act
-        await _sut.Handle(message, (_, _) => ValueTask.FromResult(true), TestContext.Current.CancellationToken);
+        await _sut.Handle(message, (_, _) => ValueTask.FromResult(true), cancellationToken);
 
         // Assert
-        _logger.Entries.Count.Should().Be(1);
+        await Assert.That(_logger.Entries.Count).IsEqualTo(1);
 
         var messageName = message.GetType().Name;
 
         var executedLog = _logger.Entries[0];
-        executedLog.LogLevel.Should().Be(LogLevel.Debug);
-        executedLog.Message.Should().StartWith($"Executed message '{messageName}'. Elapsed time:");
+        await Assert.That(executedLog.LogLevel).IsEqualTo(LogLevel.Debug);
+        await Assert.That(executedLog.Message).StartsWith($"Executed message '{messageName}'. Elapsed time:");
     }
 
-    [Fact]
-    public async Task Handle_LogNotification_DoesNotLog()
+    [Test]
+    public async Task Handle_LogNotification_DoesNotLog(CancellationToken cancellationToken)
     {
         // Arrange
         var message = new LogNotification { LogMessage = new LogMessage(LogSeverity.Info, "source1", "message1") };
 
         // Act
-        await _sut.Handle(message, (_, _) => ValueTask.FromResult(true), TestContext.Current.CancellationToken);
+        await _sut.Handle(message, (_, _) => ValueTask.FromResult(true), cancellationToken);
 
         // Assert
-        _logger.Entries.Should().BeEmpty();
+        await Assert.That(_logger.Entries).IsEmpty();
     }
 }

@@ -3,10 +3,10 @@ using DiscordTranslationBot.Extensions;
 
 namespace DiscordTranslationBot.Tests.Unit.Discord;
 
-public sealed class DiscordOptionsTests
+internal sealed class DiscordOptionsTests
 {
-    [Fact]
-    public void Valid_Options_ValidatesWithoutErrors()
+    [Test]
+    public async Task Valid_Options_ValidatesWithoutErrors()
     {
         // Arrange
         var options = new DiscordOptions { BotToken = "token" };
@@ -15,15 +15,15 @@ public sealed class DiscordOptionsTests
         var isValid = options.TryValidate(out var validationResults);
 
         // Assert
-        isValid.Should().BeTrue();
-        validationResults.Should().BeEmpty();
+        await Assert.That(isValid).IsTrue();
+        await Assert.That(validationResults).IsEmpty();
     }
 
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData(" ")]
-    public void Invalid_BotToken_HasValidationError(string? botToken)
+    [Test]
+    [Arguments(null)]
+    [Arguments("")]
+    [Arguments(" ")]
+    public async Task Invalid_BotToken_HasValidationError(string? botToken)
     {
         // Arrange
         var options = new DiscordOptions { BotToken = botToken! };
@@ -32,9 +32,9 @@ public sealed class DiscordOptionsTests
         var isValid = options.TryValidate(out var validationResults);
 
         // Assert
-        isValid.Should().BeFalse();
+        await Assert.That(isValid).IsFalse();
 
-        validationResults.Should().ContainSingle();
-        validationResults[0].MemberNames.Should().ContainSingle().Which.Should().Be(nameof(options.BotToken));
+        await Assert.That(validationResults).HasSingleItem();
+        await Assert.That(validationResults[0].MemberNames).HasSingleItem().Item.IsEqualTo(nameof(options.BotToken));
     }
 }

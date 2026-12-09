@@ -111,6 +111,7 @@ dotnet_diagnostic.SA1210.severity = error
 dotnet_diagnostic.CA1716.severity = none
 dotnet_diagnostic.S1075.severity = none
 dotnet_diagnostic.CA1873.severity = none
+dotnet_diagnostic.IDE0005.severity = warning
 stylecop.maintainability.topLevelTypes = class, interface, struct, enum, delegate
 stylecop.documentation.documentInternalElements = false
 stylecop.documentation.documentInterfaces = exposed

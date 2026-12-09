@@ -6,33 +6,35 @@ using System.Net;
 
 namespace DiscordTranslationBot.Tests.Unit.Commands.TempReplies;
 
-public sealed class DeleteTempReplyHandlerTests
+internal sealed class DeleteTempReplyHandlerTests
 {
-    private readonly LoggerFake<DeleteTempReplyHandler> _logger;
+    private readonly MockLogger<DeleteTempReplyHandler> _logger;
     private readonly DeleteTempReplyHandler _sut;
 
     public DeleteTempReplyHandlerTests()
     {
-        _logger = new LoggerFake<DeleteTempReplyHandler>();
+        _logger = Mock.Logger<DeleteTempReplyHandler>();
 
         _sut = new DeleteTempReplyHandler(_logger);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Handle_DeleteTempReply_Success(bool hasReactionInfo)
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Handle_DeleteTempReply_Success(bool hasReactionInfo, CancellationToken cancellationToken)
     {
         // Arrange
+        var reply = IUserMessage.Mock();
+        var channel = ITextChannel.Mock();
         var command = new DeleteTempReply
         {
-            Reply = Substitute.For<IUserMessage>(),
+            Reply = reply.Object,
             SourceMessageId = 1UL,
             ReactionInfo = hasReactionInfo
                 ? new ReactionInfo
                 {
                     UserId = 1,
-                    Emote = Substitute.For<IEmote>(),
+                    Emote = IEmote.Mock().Object,
                 }
                 : null,
         };
@@ -41,67 +43,62 @@ public sealed class DeleteTempReplyHandlerTests
         const ulong channelId = 6UL;
         const ulong guildId = 7UL;
 
-        command.Reply.Id.Returns(replyId);
-        command.Reply.Channel.Returns(Substitute.For<IMessageChannel, IGuildChannel>());
-        command.Reply.Channel.Id.Returns(channelId);
-        (command.Reply.Channel as IGuildChannel)!.GuildId.Returns(guildId);
+        reply.Id.Returns(replyId);
+        reply.Channel.Returns(channel.Object);
+        channel.Id.Returns(channelId);
+        channel.GuildId.Returns(guildId);
 
-        var sourceMessage = Substitute.For<IUserMessage>();
+        var sourceMessage = IUserMessage.Mock();
         if (hasReactionInfo)
         {
             sourceMessage.Id.Returns(command.SourceMessageId);
-            sourceMessage.Channel.Returns(Substitute.For<IMessageChannel, IGuildChannel>());
-            sourceMessage.Channel.Id.Returns(channelId);
-            (sourceMessage.Channel as IGuildChannel)!.GuildId.Returns(guildId);
+            sourceMessage.Channel.Returns(channel.Object);
 
-            command
-                .Reply.Channel.GetMessageAsync(command.SourceMessageId, options: Arg.Any<RequestOptions?>())
-                .Returns(sourceMessage);
+            channel.GetMessageAsync(command.SourceMessageId, CacheMode.AllowDownload, Any<RequestOptions>())
+                .Returns(sourceMessage.Object);
         }
 
         // Act
-        await _sut.Handle(command, TestContext.Current.CancellationToken);
+        await _sut.Handle(command, cancellationToken);
 
         // Assert
-        await command.Reply.ReceivedWithAnyArgs(1).DeleteAsync();
+        reply.DeleteAsync(Any<RequestOptions>()).WasCalled(Times.Once);
 
         var deletedTempReplyLogEntry = _logger.Entries[0];
-        deletedTempReplyLogEntry.LogLevel.Should().Be(LogLevel.Information);
-        deletedTempReplyLogEntry
-            .Message.Should()
-            .Be($"Deleted temp reply ID {replyId} in channel ID {channelId} and guild ID {guildId}.");
+        await Assert.That(deletedTempReplyLogEntry.LogLevel).IsEqualTo(LogLevel.Information);
+        await Assert.That(deletedTempReplyLogEntry.Message)
+            .IsEqualTo($"Deleted temp reply ID {replyId} in channel ID {channelId} and guild ID {guildId}.");
 
-        await command
-            .Reply.Channel.Received(hasReactionInfo ? 1 : 0)
-            .GetMessageAsync(command.SourceMessageId, options: Arg.Any<RequestOptions?>());
+        channel.GetMessageAsync(command.SourceMessageId, CacheMode.AllowDownload, Any<RequestOptions>())
+            .WasCalled(Times.Exactly(hasReactionInfo ? 1 : 0));
 
-        await sourceMessage
-            .Received(hasReactionInfo ? 1 : 0)
-            .RemoveReactionAsync(Arg.Any<IEmote>(), Arg.Any<ulong>(), Arg.Any<RequestOptions?>());
+        sourceMessage.RemoveReactionAsync(Any<IEmote>(), Any<ulong>(), Any<RequestOptions>())
+            .WasCalled(Times.Exactly(hasReactionInfo ? 1 : 0));
 
         if (hasReactionInfo)
         {
             var removedTempReactionLogEntry = _logger.Entries[1];
-            removedTempReactionLogEntry.LogLevel.Should().Be(LogLevel.Information);
-            removedTempReactionLogEntry
-                .Message.Should()
-                .Be(
+            await Assert.That(removedTempReactionLogEntry.LogLevel).IsEqualTo(LogLevel.Information);
+            await Assert.That(removedTempReactionLogEntry.Message)
+                .IsEqualTo(
                     $"Removed temp reaction added by user ID {command.ReactionInfo!.UserId} from message ID {command.SourceMessageId} in channel ID {channelId} and guild ID {guildId}.");
         }
     }
 
-    [Fact]
-    public async Task Handle_DeleteTempReply_NoSourceMessageFound_Success()
+    [Test]
+    public async Task Handle_DeleteTempReply_NoSourceMessageFound_Success(CancellationToken cancellationToken)
     {
         // Arrange
+        var reply = IUserMessage.Mock();
+        var channel = ITextChannel.Mock();
         var command = new DeleteTempReply
         {
-            Reply = Substitute.For<IUserMessage>(),
+            Reply = reply.Object,
             SourceMessageId = 1UL,
             ReactionInfo = new ReactionInfo
             {
                 UserId = 1,
-                Emote = Substitute.For<IEmote>(),
+                Emote = IEmote.Mock().Object,
             },
         };
 
@@ -109,40 +106,38 @@ public sealed class DeleteTempReplyHandlerTests
         const ulong channelId = 6UL;
         const ulong guildId = 7UL;
 
-        command.Reply.Id.Returns(replyId);
-        command.Reply.Channel.Returns(Substitute.For<IMessageChannel, IGuildChannel>());
-        command.Reply.Channel.Id.Returns(channelId);
-        (command.Reply.Channel as IGuildChannel)!.GuildId.Returns(guildId);
+        reply.Id.Returns(replyId);
+        reply.Channel.Returns(channel.Object);
+        channel.Id.Returns(channelId);
+        channel.GuildId.Returns(guildId);
 
-        command
-            .Reply.Channel.GetMessageAsync(command.SourceMessageId, options: Arg.Any<RequestOptions?>())
-            .Returns((IUserMessage?)null);
+        channel.GetMessageAsync(command.SourceMessageId, CacheMode.AllowDownload, Any<RequestOptions>())
+            .Returns((IMessage)null!);
 
         // Act
-        await _sut.Handle(command, TestContext.Current.CancellationToken);
+        await _sut.Handle(command, cancellationToken);
 
         // Assert
-        await command.Reply.ReceivedWithAnyArgs(1).DeleteAsync();
+        reply.DeleteAsync(Any<RequestOptions>()).WasCalled(Times.Once);
 
-        _logger.Entries.Should().ContainSingle();
-        _logger.Entries[0].LogLevel.Should().Be(LogLevel.Information);
-        _logger
-            .Entries[0]
-            .Message.Should()
-            .Be($"Deleted temp reply ID {replyId} in channel ID {channelId} and guild ID {guildId}.");
+        await Assert.That(_logger.Entries).HasSingleItem();
+        await Assert.That(_logger.Entries[0].LogLevel).IsEqualTo(LogLevel.Information);
+        await Assert.That(_logger.Entries[0].Message)
+            .IsEqualTo($"Deleted temp reply ID {replyId} in channel ID {channelId} and guild ID {guildId}.");
 
-        await command
-            .Reply.Channel.Received(1)
-            .GetMessageAsync(command.SourceMessageId, options: Arg.Any<RequestOptions?>());
+        channel.GetMessageAsync(command.SourceMessageId, CacheMode.AllowDownload, Any<RequestOptions>())
+            .WasCalled(Times.Once);
     }
 
-    [Fact]
-    public async Task Handle_DeleteTempReply_TempMessageNotFound()
+    [Test]
+    public async Task Handle_DeleteTempReply_TempMessageNotFound(CancellationToken cancellationToken)
     {
         // Arrange
+        var reply = IUserMessage.Mock();
+        var channel = ITextChannel.Mock();
         var command = new DeleteTempReply
         {
-            Reply = Substitute.For<IUserMessage>(),
+            Reply = reply.Object,
             SourceMessageId = 1UL,
             ReactionInfo = null,
         };
@@ -151,46 +146,45 @@ public sealed class DeleteTempReplyHandlerTests
         const ulong channelId = 6UL;
         const ulong guildId = 7UL;
 
-        command.Reply.Id.Returns(replyId);
-        command.Reply.Channel.Returns(Substitute.For<IMessageChannel, IGuildChannel>());
-        command.Reply.Channel.Id.Returns(channelId);
-        (command.Reply.Channel as IGuildChannel)!.GuildId.Returns(guildId);
+        reply.Id.Returns(replyId);
+        reply.Channel.Returns(channel.Object);
+        channel.Id.Returns(channelId);
+        channel.GuildId.Returns(guildId);
 
-        command
-            .Reply.DeleteAsync()
-            .ThrowsAsyncForAnyArgs(
+        reply.DeleteAsync(Any<RequestOptions>())
+            .Throws(
                 new HttpException(
                     HttpStatusCode.NotFound,
-                    Substitute.For<IRequest>(),
+                    IRequest.Mock().Object,
                     DiscordErrorCode.UnknownMessage));
 
         // Act
-        await _sut.Handle(command, TestContext.Current.CancellationToken);
+        await _sut.Handle(command, cancellationToken);
 
         // Assert
-        await command.Reply.ReceivedWithAnyArgs(1).DeleteAsync();
+        reply.DeleteAsync(Any<RequestOptions>()).WasCalled(Times.Once);
 
-        _logger.Entries.Should().ContainSingle();
-        _logger.Entries[0].LogLevel.Should().Be(LogLevel.Information);
-        _logger
-            .Entries[0]
-            .Message.Should()
-            .Be(
+        await Assert.That(_logger.Entries).HasSingleItem();
+        await Assert.That(_logger.Entries[0].LogLevel).IsEqualTo(LogLevel.Information);
+        await Assert.That(_logger.Entries[0].Message)
+            .IsEqualTo(
                 $"Temp reply ID {replyId} in channel ID {channelId} and guild ID {guildId} was not found and likely manually deleted.");
     }
 
-    [Fact]
-    public async Task Handle_DeleteTempReply_FailedToDeleteTempMessage()
+    [Test]
+    public async Task Handle_DeleteTempReply_FailedToDeleteTempMessage(CancellationToken cancellationToken)
     {
         // Arrange
+        var reply = IUserMessage.Mock();
+        var channel = ITextChannel.Mock();
         var command = new DeleteTempReply
         {
-            Reply = Substitute.For<IUserMessage>(),
+            Reply = reply.Object,
             SourceMessageId = 1UL,
             ReactionInfo = new ReactionInfo
             {
                 UserId = 1,
-                Emote = Substitute.For<IEmote>(),
+                Emote = IEmote.Mock().Object,
             },
         };
 
@@ -198,37 +192,30 @@ public sealed class DeleteTempReplyHandlerTests
         const ulong channelId = 6UL;
         const ulong guildId = 7UL;
 
-        command.Reply.Id.Returns(replyId);
-        command.Reply.Channel.Returns(Substitute.For<IMessageChannel, IGuildChannel>());
-        command.Reply.Channel.Id.Returns(channelId);
-        (command.Reply.Channel as IGuildChannel)!.GuildId.Returns(guildId);
+        reply.Id.Returns(replyId);
+        reply.Channel.Returns(channel.Object);
+        channel.Id.Returns(channelId);
+        channel.GuildId.Returns(guildId);
 
         var exception = new Exception();
-        command.Reply.DeleteAsync().ThrowsAsyncForAnyArgs(exception);
+        reply.DeleteAsync(Any<RequestOptions>()).Throws(exception);
 
-        var sourceMessage = Substitute.For<IUserMessage>();
-        command
-            .Reply.Channel.GetMessageAsync(command.SourceMessageId, options: Arg.Any<RequestOptions?>())
-            .Returns(sourceMessage);
+        var sourceMessage = IUserMessage.Mock();
+        channel.GetMessageAsync(command.SourceMessageId, CacheMode.AllowDownload, Any<RequestOptions>())
+            .Returns(sourceMessage.Object);
 
         // Act + Assert
-        await _sut
-            .Awaiting(x => x.Handle(command, TestContext.Current.CancellationToken))
-            .Should()
-            .ThrowAsync<Exception>();
+        await Assert.That(async () => await _sut.Handle(command, cancellationToken))
+            .Throws<Exception>();
 
-        await command.Reply.ReceivedWithAnyArgs(1).DeleteAsync();
+        reply.DeleteAsync(Any<RequestOptions>()).WasCalled(Times.Once);
 
-        _logger.Entries.Should().ContainSingle();
-        _logger.Entries[0].LogLevel.Should().Be(LogLevel.Error);
-        _logger.Entries[0].Exception.Should().Be(exception);
-        _logger
-            .Entries[0]
-            .Message.Should()
-            .Be($"Failed to delete temp reply ID {replyId} in channel ID {channelId} and guild ID {guildId}.");
+        await Assert.That(_logger.Entries).HasSingleItem();
+        await Assert.That(_logger.Entries[0].LogLevel).IsEqualTo(LogLevel.Error);
+        await Assert.That(_logger.Entries[0].Exception).IsEqualTo(exception);
+        await Assert.That(_logger.Entries[0].Message)
+            .IsEqualTo($"Failed to delete temp reply ID {replyId} in channel ID {channelId} and guild ID {guildId}.");
 
-        await command
-            .Reply.Channel.DidNotReceive()
-            .GetMessageAsync(Arg.Any<ulong>(), options: Arg.Any<RequestOptions?>());
+        channel.GetMessageAsync(Any<ulong>(), CacheMode.AllowDownload, Any<RequestOptions>()).WasNeverCalled();
     }
 }

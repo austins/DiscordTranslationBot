@@ -5,10 +5,10 @@ using DiscordTranslationBot.Providers.Translation.LibreTranslate;
 
 namespace DiscordTranslationBot.Tests.Unit.Providers.Translation;
 
-public sealed class TranslationProvidersOptionsTests
+internal sealed class TranslationProvidersOptionsTests
 {
-    [Fact]
-    public void Valid_Options_ValidatesWithoutErrors()
+    [Test]
+    public async Task Valid_Options_ValidatesWithoutErrors()
     {
         // Arrange
         var options = new TranslationProvidersOptions
@@ -27,15 +27,15 @@ public sealed class TranslationProvidersOptionsTests
         var isValid = options.TryValidate(out var validationResults);
 
         // Assert
-        isValid.Should().BeTrue();
-        validationResults.Should().BeEmpty();
+        await Assert.That(isValid).IsTrue();
+        await Assert.That(validationResults).IsEmpty();
     }
 
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData(" ")]
-    public void Invalid_ProviderOptions_HasValidationErrors(string? stringValue)
+    [Test]
+    [Arguments(null)]
+    [Arguments("")]
+    [Arguments(" ")]
+    public async Task Invalid_ProviderOptions_HasValidationErrors(string? stringValue)
     {
         // Arrange
         var options = new TranslationProvidersOptions
@@ -58,30 +58,25 @@ public sealed class TranslationProvidersOptionsTests
         var isValid = options.TryValidate(out var validationResults);
 
         // Assert
-        isValid.Should().BeFalse();
+        await Assert.That(isValid).IsFalse();
 
-        validationResults.Count.Should().Be(4);
+        await Assert.That(validationResults.Count).IsEqualTo(4);
 
-        validationResults
-            .Should()
-            .ContainSingle(x => x.ErrorMessage!.Contains(
-                $"{nameof(AzureTranslatorOptions)}.{nameof(TranslationProviderOptionsBase.ApiUrl)}"));
-
-        validationResults
-            .Should()
-            .ContainSingle(x =>
-                x.ErrorMessage!.Contains($"{nameof(AzureTranslatorOptions)}.{nameof(AzureTranslatorOptions.Region)}"));
-
-        validationResults
-            .Should()
-            .ContainSingle(x =>
+        await Assert.That(validationResults)
+            .HasSingleItem(x => x.ErrorMessage!.Contains(
+                $"{nameof(AzureTranslatorOptions)}.{nameof(TranslationProviderOptionsBase.ApiUrl)}",
+                StringComparison.Ordinal))
+            .And.HasSingleItem(x =>
                 x.ErrorMessage!.Contains(
-                    $"{nameof(AzureTranslatorOptions)}.{nameof(AzureTranslatorOptions.SecretKey)}"));
-
-        validationResults
-            .Should()
-            .ContainSingle(x =>
+                    $"{nameof(AzureTranslatorOptions)}.{nameof(AzureTranslatorOptions.Region)}",
+                    StringComparison.Ordinal))
+            .And.HasSingleItem(x =>
                 x.ErrorMessage!.Contains(
-                    $"{nameof(LibreTranslateOptions)}.{nameof(TranslationProviderOptionsBase.ApiUrl)}"));
+                    $"{nameof(AzureTranslatorOptions)}.{nameof(AzureTranslatorOptions.SecretKey)}",
+                    StringComparison.Ordinal))
+            .And.HasSingleItem(x =>
+                x.ErrorMessage!.Contains(
+                    $"{nameof(LibreTranslateOptions)}.{nameof(TranslationProviderOptionsBase.ApiUrl)}",
+                    StringComparison.Ordinal));
     }
 }

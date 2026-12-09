@@ -5,75 +5,80 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 namespace DiscordTranslationBot.Tests.Unit.Discord;
 
-public sealed class DiscordClientHealthCheckTests
+internal sealed class DiscordClientHealthCheckTests : IDisposable
 {
-    private readonly IDiscordClient _client;
+    private readonly Mock<DiscordSocketClient> _client;
     private readonly DiscordClientHealthCheck _sut;
 
     public DiscordClientHealthCheckTests()
     {
-        _client = Substitute.For<IDiscordClient, DiscordSocketClient>();
-        _sut = new DiscordClientHealthCheck(_client);
+        _client = DiscordSocketClient.Mock();
+        _sut = new DiscordClientHealthCheck(_client.Object);
     }
 
-    [Fact]
-    public async Task CheckHealthAsync_Returns_Healthy()
+    public void Dispose()
+    {
+        _client.Object.Dispose();
+    }
+
+    [Test]
+    public async Task CheckHealthAsync_Returns_Healthy(CancellationToken cancellationToken)
     {
         // Arrange
         _client.ConnectionState.Returns(ConnectionState.Connected);
 
         const int guildCount = 1;
-        ((DiscordSocketClient)_client).Guilds.Count.ReturnsForAnyArgs(guildCount);
+        _client.Guilds.Returns(new SocketGuild[guildCount]);
 
-        var expectedDescription = _client.ConnectionState.ToString();
+        var expectedDescription = ConnectionState.Connected.ToString();
         var expectedData = new Dictionary<string, object> { { "GuildCount", guildCount } };
 
         // Act
-        var result = await _sut.CheckHealthAsync(new HealthCheckContext(), TestContext.Current.CancellationToken);
+        var result = await _sut.CheckHealthAsync(new HealthCheckContext(), cancellationToken);
 
         // Assert
-        result.Status.Should().Be(HealthStatus.Healthy);
-        result.Description.Should().Be(expectedDescription);
-        result.Data.Should().BeEquivalentTo(expectedData);
+        await Assert.That(result.Status).IsEqualTo(HealthStatus.Healthy);
+        await Assert.That(result.Description).IsEqualTo(expectedDescription);
+        await Assert.That(result.Data).IsEquivalentTo(expectedData);
     }
 
-    [Theory]
-    [InlineData(ConnectionState.Connecting)]
-    [InlineData(ConnectionState.Disconnecting)]
-    public async Task CheckHealthAsync_Returns_Degraded(ConnectionState state)
+    [Test]
+    [Arguments(ConnectionState.Connecting)]
+    [Arguments(ConnectionState.Disconnecting)]
+    public async Task CheckHealthAsync_Returns_Degraded(ConnectionState state, CancellationToken cancellationToken)
     {
         // Arrange
         _client.ConnectionState.Returns(state);
 
-        var expectedDescription = _client.ConnectionState.ToString();
+        var expectedDescription = state.ToString();
 
         // Act
-        var result = await _sut.CheckHealthAsync(new HealthCheckContext(), TestContext.Current.CancellationToken);
+        var result = await _sut.CheckHealthAsync(new HealthCheckContext(), cancellationToken);
 
         // Assert
-        result.Status.Should().Be(HealthStatus.Degraded);
-        result.Description.Should().Be(expectedDescription);
-        result.Data.Should().BeEmpty();
+        await Assert.That(result.Status).IsEqualTo(HealthStatus.Degraded);
+        await Assert.That(result.Description).IsEqualTo(expectedDescription);
+        await Assert.That(result.Data).IsEmpty();
 
-        await _client.DidNotReceiveWithAnyArgs().GetGuildsAsync();
+        _client.Guilds.WasNeverCalled();
     }
 
-    [Fact]
-    public async Task CheckHealthAsync_Returns_Unhealthy()
+    [Test]
+    public async Task CheckHealthAsync_Returns_Unhealthy(CancellationToken cancellationToken)
     {
         // Arrange
         _client.ConnectionState.Returns(ConnectionState.Disconnected);
 
-        var expectedDescription = _client.ConnectionState.ToString();
+        var expectedDescription = ConnectionState.Disconnected.ToString();
 
         // Act
-        var result = await _sut.CheckHealthAsync(new HealthCheckContext(), TestContext.Current.CancellationToken);
+        var result = await _sut.CheckHealthAsync(new HealthCheckContext(), cancellationToken);
 
         // Assert
-        result.Status.Should().Be(HealthStatus.Unhealthy);
-        result.Description.Should().Be(expectedDescription);
-        result.Data.Should().BeEmpty();
+        await Assert.That(result.Status).IsEqualTo(HealthStatus.Unhealthy);
+        await Assert.That(result.Description).IsEqualTo(expectedDescription);
+        await Assert.That(result.Data).IsEmpty();
 
-        await _client.DidNotReceiveWithAnyArgs().GetGuildsAsync();
+        _client.Guilds.WasNeverCalled();
     }
 }
