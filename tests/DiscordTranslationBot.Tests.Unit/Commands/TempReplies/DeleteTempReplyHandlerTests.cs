@@ -3,6 +3,7 @@ using Discord.Net;
 using DiscordTranslationBot.Commands.TempReplies;
 using DiscordTranslationBot.Discord.Models;
 using System.Net;
+using TUnit.Assertions.Enums;
 
 namespace DiscordTranslationBot.Tests.Unit.Commands.TempReplies;
 
@@ -64,25 +65,26 @@ internal sealed class DeleteTempReplyHandlerTests
         // Assert
         reply.DeleteAsync(Any<RequestOptions>()).WasCalled(Times.Once);
 
-        var deletedTempReplyLogEntry = _logger.Entries[0];
-        await Assert.That(deletedTempReplyLogEntry.LogLevel).IsEqualTo(LogLevel.Information);
-        await Assert.That(deletedTempReplyLogEntry.Message)
-            .IsEqualTo($"Deleted temp reply ID {replyId} in channel ID {channelId} and guild ID {guildId}.");
-
         channel.GetMessageAsync(command.SourceMessageId, CacheMode.AllowDownload, Any<RequestOptions>())
             .WasCalled(Times.Exactly(hasReactionInfo ? 1 : 0));
 
         sourceMessage.RemoveReactionAsync(Any<IEmote>(), Any<ulong>(), Any<RequestOptions>())
             .WasCalled(Times.Exactly(hasReactionInfo ? 1 : 0));
 
-        if (hasReactionInfo)
+        var expectedMessages = new List<string>
         {
-            var removedTempReactionLogEntry = _logger.Entries[1];
-            await Assert.That(removedTempReactionLogEntry.LogLevel).IsEqualTo(LogLevel.Information);
-            await Assert.That(removedTempReactionLogEntry.Message)
-                .IsEqualTo(
-                    $"Removed temp reaction added by user ID {command.ReactionInfo!.UserId} from message ID {command.SourceMessageId} in channel ID {channelId} and guild ID {guildId}.");
+            $"Deleted temp reply ID {replyId} in channel ID {channelId} and guild ID {guildId}.",
+        };
+        if (command.ReactionInfo is { } reactionInfo)
+        {
+            expectedMessages.Add(
+                $"Removed temp reaction added by user ID {reactionInfo.UserId} from message ID {command.SourceMessageId} in channel ID {channelId} and guild ID {guildId}.");
         }
+
+        var entries = _logger.Entries.Take(expectedMessages.Count);
+        await Assert.That(entries.Select(entry => entry.Message))
+            .IsEquivalentTo(expectedMessages, CollectionOrdering.Matching);
+        await Assert.That(entries).All(entry => entry.LogLevel == LogLevel.Information);
     }
 
     [Test]

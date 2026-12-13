@@ -8,6 +8,7 @@ using DiscordTranslationBot.Providers.Translation.Models;
 using DiscordTranslationBot.Services;
 using System.Collections.Frozen;
 using System.Net;
+using TUnit.Assertions.Enums;
 
 namespace DiscordTranslationBot.Tests.Unit.Notifications.Handlers;
 
@@ -144,18 +145,15 @@ internal sealed class TranslateToMessageCommandHandlerTests : IDisposable
         var modal = await Assert.That(modalArgument.Latest).IsNotNull();
         await Assert.That(modal.CustomId).IsEqualTo($"{MessageCommandConstants.TranslateTo.ModalIdPrefix}{ReferencedMessageId}");
 
-        var labels = modal.Component.Components.Cast<LabelComponent>().ToList();
-        await Assert.That(labels).Count().IsEqualTo(2);
+        var components = modal.Component.Components.Cast<LabelComponent>().Select(label => label.Component).ToArray();
+        await Assert.That(components.Select(component => component.GetType()))
+            .IsEquivalentTo([typeof(SelectMenuComponent), typeof(CheckboxComponent)], CollectionOrdering.Matching);
 
-        var languageSelectComponent = labels[0].Component;
-        await Assert.That(languageSelectComponent.GetType()).IsEqualTo(typeof(SelectMenuComponent));
-        var languageSelect = (SelectMenuComponent)languageSelectComponent;
+        var languageSelect = components.OfType<SelectMenuComponent>().Single();
         await Assert.That(languageSelect.CustomId).IsEqualTo(MessageCommandConstants.TranslateTo.LanguageSelectMenuId);
         await Assert.That(languageSelect.Options).HasSingleItem(o => o.Label == "English" && o.Value == "en");
 
-        var shareCheckboxComponent = labels[1].Component;
-        await Assert.That(shareCheckboxComponent.GetType()).IsEqualTo(typeof(CheckboxComponent));
-        var shareCheckbox = (CheckboxComponent)shareCheckboxComponent;
+        var shareCheckbox = components.OfType<CheckboxComponent>().Single();
         await Assert.That(shareCheckbox.CustomId).IsEqualTo(MessageCommandConstants.TranslateTo.ShareCheckboxId);
         await Assert.That(shareCheckbox.DefaultState).IsFalse();
     }
