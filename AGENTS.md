@@ -23,8 +23,9 @@
 ## Tests
 
 - TUnit on Microsoft.Testing.Platform. Use `await Assert.That(...)` and TUnit.Mocks.
-- Prefer `IsEquivalentTo(...)` for collections and whole-object comparisons—pass `CollectionOrdering.Matching` when
-  order matters (`IsEquivalentTo` ignores order by default). Keep direct property assertions when checking a subset of
+- Prefer `IsEquivalentTo(...)` for collections and whole-object comparisons—for top-level collections, pass
+  `CollectionOrdering.Matching` when order matters (`IsEquivalentTo` ignores order by default; whole-object
+  `IsEquivalentTo` compares nested collections in order). Keep direct property assertions when checking a subset of
   an object's fields.
 - `Method_Scenario_Expected` names, `// Arrange` / `// Act` / `// Assert`, class under test in `_sut`.
 - Keep test classes internal and test methods public. Take a `CancellationToken cancellationToken` parameter when
