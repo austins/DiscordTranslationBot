@@ -6,9 +6,9 @@
 
     <ItemGroup>
         <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.1.0"/>
-        <PackageReference Include="TUnit" Version="1.91.0"/>
-        <PackageReference Include="TUnit.Mocks" Version="1.91.0"/>
-        <PackageReference Include="TUnit.Mocks.Logging" Version="1.91.0"/>
+        <PackageReference Include="TUnit" Version="1.95.3"/>
+        <PackageReference Include="TUnit.Mocks" Version="1.95.3"/>
+        <PackageReference Include="TUnit.Mocks.Logging" Version="1.95.3"/>
     </ItemGroup>
 
     <ItemGroup>
