@@ -12,7 +12,7 @@ namespace DiscordTranslationBot.Discord;
 internal sealed partial class DiscordEventListener
 {
     private readonly DiscordSocketClient _client;
-    private readonly DiscordNotificationDispatcher _dispatcher;
+    private readonly DiscordEventDispatcher _dispatcher;
     private readonly ILogger<DiscordEventListener> _logger;
 
     /// <summary>
@@ -23,7 +23,7 @@ internal sealed partial class DiscordEventListener
     /// <param name="logger">Logs event registration.</param>
     public DiscordEventListener(
         IDiscordClient client,
-        DiscordNotificationDispatcher dispatcher,
+        DiscordEventDispatcher dispatcher,
         ILogger<DiscordEventListener> logger)
     {
         _client = (DiscordSocketClient)client;

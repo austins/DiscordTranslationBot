@@ -9,25 +9,25 @@ using System.Reflection;
 namespace DiscordTranslationBot.Discord;
 
 /// <summary>
-/// Publishes Discord notifications without blocking the gateway.
+/// Dispatches Discord events as Mediator notifications without blocking the gateway.
 /// </summary>
-internal sealed partial class DiscordNotificationDispatcher
+internal sealed partial class DiscordEventDispatcher
 {
     private static readonly ConcurrentDictionary<Type, PropertyInfo[]> NotificationPropertyCache = new();
     private readonly Log _log;
     private readonly IPublisher _publisher;
-    private readonly ILogger<DiscordNotificationDispatcher> _logger;
+    private readonly ILogger<DiscordEventDispatcher> _logger;
     private readonly Instrumentation _instrumentation;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="DiscordNotificationDispatcher" /> class.
+    /// Initializes a new instance of the <see cref="DiscordEventDispatcher" /> class.
     /// </summary>
     /// <param name="publisher">Publishes notifications to Mediator handlers.</param>
     /// <param name="logger">Provides notification scopes and logs cancellations and failures.</param>
     /// <param name="instrumentation">Provides the activity source for notification traces.</param>
-    public DiscordNotificationDispatcher(
+    public DiscordEventDispatcher(
         IPublisher publisher,
-        ILogger<DiscordNotificationDispatcher> logger,
+        ILogger<DiscordEventDispatcher> logger,
         Instrumentation instrumentation)
     {
         _publisher = publisher;

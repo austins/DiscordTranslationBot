@@ -9,21 +9,21 @@ using System.Diagnostics;
 
 namespace DiscordTranslationBot.Tests.Unit.Discord;
 
-internal sealed class DiscordNotificationDispatcherTests : IDisposable
+internal sealed class DiscordEventDispatcherTests : IDisposable
 {
     private readonly IPublisherMock _publisher = IPublisher.Mock();
-    private readonly MockLogger<DiscordNotificationDispatcher> _logger = Mock.Logger<DiscordNotificationDispatcher>();
+    private readonly MockLogger<DiscordEventDispatcher> _logger = Mock.Logger<DiscordEventDispatcher>();
     private readonly Instrumentation _instrumentation;
     private readonly ActivityListener _listener;
-    private readonly DiscordNotificationDispatcher _sut;
+    private readonly DiscordEventDispatcher _sut;
     private readonly TaskCompletionSource<Activity> _stopped = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    public DiscordNotificationDispatcherTests()
+    public DiscordEventDispatcherTests()
     {
         var environment = IHostEnvironment.Mock();
         environment.ApplicationName.Returns("Test");
         _instrumentation = new Instrumentation(environment.Object);
-        _sut = new DiscordNotificationDispatcher(_publisher.Object, _logger, _instrumentation);
+        _sut = new DiscordEventDispatcher(_publisher.Object, _logger, _instrumentation);
 
         _listener = new ActivityListener
         {
