@@ -32,11 +32,22 @@ internal sealed partial class DeleteTempReplyHandler : ICommandHandler<DeleteTem
 {
     private readonly Log _log;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="DeleteTempReplyHandler" /> class.
+    /// </summary>
+    /// <param name="logger">Logs reply deletion and reaction removal.</param>
     public DeleteTempReplyHandler(ILogger<DeleteTempReplyHandler> logger)
     {
         _log = new Log(logger);
     }
 
+    /// <summary>
+    /// Deletes a temporary reply and removes the triggering reaction if the source message still exists.
+    /// An already deleted reply does not prevent reaction cleanup.
+    /// </summary>
+    /// <param name="command">Identifies the reply, source message, and optional reaction.</param>
+    /// <param name="cancellationToken">The cancellation token for Discord requests.</param>
+    /// <returns>A task that completes when cleanup finishes.</returns>
     public async ValueTask<Unit> Handle(DeleteTempReply command, CancellationToken cancellationToken)
     {
         // Delete the reply message.
@@ -57,7 +68,7 @@ internal sealed partial class DeleteTempReplyHandler : ICommandHandler<DeleteTem
                 command.Reply.Channel.Id,
                 (command.Reply.Channel as IGuildChannel)?.GuildId);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             _log.FailedToDeleteTempReply(
                 ex,

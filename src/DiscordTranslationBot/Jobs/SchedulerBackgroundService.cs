@@ -13,16 +13,26 @@ internal sealed partial class SchedulerBackgroundService : BackgroundService
     private static readonly TimeSpan Interval = TimeSpan.FromMilliseconds(1250);
 
     private readonly IScheduler _scheduler;
+    private readonly TimeProvider _timeProvider;
     private readonly ILogger<SchedulerBackgroundService> _logger;
     private readonly Log _log;
     private readonly ActivitySource _activitySource;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SchedulerBackgroundService" /> class.
+    /// </summary>
+    /// <param name="scheduler">Supplies jobs that are due to run.</param>
+    /// <param name="timeProvider">Drives the scheduler's periodic timer.</param>
+    /// <param name="logger">Logs scheduler activity and job outcomes.</param>
+    /// <param name="instrumentation">Provides the activity source for job traces.</param>
     public SchedulerBackgroundService(
         IScheduler scheduler,
+        TimeProvider timeProvider,
         ILogger<SchedulerBackgroundService> logger,
         Instrumentation instrumentation)
     {
         _scheduler = scheduler;
+        _timeProvider = timeProvider;
         _logger = logger;
         _log = new Log(logger);
         _activitySource = instrumentation.ActivitySource;
@@ -32,7 +42,7 @@ internal sealed partial class SchedulerBackgroundService : BackgroundService
     {
         _log.Started();
 
-        using var timer = new PeriodicTimer(Interval);
+        using var timer = new PeriodicTimer(Interval, _timeProvider);
 
         try
         {
@@ -66,7 +76,7 @@ internal sealed partial class SchedulerBackgroundService : BackgroundService
                             await job.Action(stoppingToken);
                             _log.TaskExecuted(job.Id, job.CommandName);
                         }
-                        catch (Exception ex)
+                        catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
                         {
                             _log.TaskFailed(ex, job.Id);
                         }
@@ -79,7 +89,7 @@ internal sealed partial class SchedulerBackgroundService : BackgroundService
                 }
             }
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
             _log.Stopped(_scheduler.Count);
         }

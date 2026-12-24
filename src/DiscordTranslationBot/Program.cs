@@ -50,6 +50,7 @@ builder
                 MessageCacheSize = 100,
                 UseInteractionSnowflakeDate = false,
             }))
+    .AddSingleton<DiscordNotificationDispatcher>()
     .AddSingleton<DiscordEventListener>()
     .AddSingleton<IMessageHelper, MessageHelper>()
     .AddSingleton<ITranslationRateLimiter, TranslationRateLimiter>()

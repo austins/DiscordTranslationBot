@@ -77,7 +77,7 @@ internal sealed partial class SendTempReplyHandler : ICommandHandler<SendTempRep
 
             _log.SentTempReply(reply.Id, command.SourceMessage.Id);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             _log.FailedToSendTempReply(ex, command.SourceMessage.Id);
             throw;

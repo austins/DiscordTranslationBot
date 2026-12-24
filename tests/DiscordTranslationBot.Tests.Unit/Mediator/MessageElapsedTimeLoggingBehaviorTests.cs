@@ -1,7 +1,5 @@
-using Discord;
 using DiscordTranslationBot.Mediator;
-using DiscordTranslationBot.Notifications.Events;
-using IMessage = Mediator.IMessage;
+using Mediator;
 
 namespace DiscordTranslationBot.Tests.Unit.Mediator;
 
@@ -33,18 +31,5 @@ internal sealed class MessageElapsedTimeLoggingBehaviorTests
         var executedLog = _logger.Entries[0];
         await Assert.That(executedLog.LogLevel).IsEqualTo(LogLevel.Debug);
         await Assert.That(executedLog.Message).StartsWith($"Executed message '{messageName}'. Elapsed time:");
-    }
-
-    [Test]
-    public async Task Handle_LogNotification_DoesNotLog(CancellationToken cancellationToken)
-    {
-        // Arrange
-        var message = new LogNotification { LogMessage = new LogMessage(LogSeverity.Info, "source1", "message1") };
-
-        // Act
-        await _sut.Handle(message, (_, _) => ValueTask.FromResult(true), cancellationToken);
-
-        // Assert
-        await Assert.That(_logger.Entries).IsEmpty();
     }
 }

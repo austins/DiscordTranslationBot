@@ -174,7 +174,25 @@ internal sealed class DeleteTempReplyHandlerTests
     }
 
     [Test]
-    public async Task Handle_DeleteTempReply_FailedToDeleteTempMessage(CancellationToken cancellationToken)
+    public async Task Handle_DeleteCancelled_PropagatesWithoutLoggingError(CancellationToken cancellationToken)
+    {
+        // Arrange
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var reply = IUserMessage.Mock();
+        reply.Channel.Returns(ITextChannel.Mock().Object);
+        var command = new DeleteTempReply { Reply = reply.Object, SourceMessageId = 1UL };
+        reply.DeleteAsync(Any<RequestOptions>()).Throws(new TaskCanceledException());
+        await cts.CancelAsync();
+
+        // Act & Assert
+        await Assert.That(async () => await _sut.Handle(command, cts.Token)).Throws<TaskCanceledException>();
+        await Assert.That(_logger.Entries).IsEmpty();
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Handle_DeleteTempReply_FailedToDeleteTempMessage(bool unexpectedCancellation, CancellationToken cancellationToken)
     {
         // Arrange
         var reply = IUserMessage.Mock();
@@ -199,7 +217,7 @@ internal sealed class DeleteTempReplyHandlerTests
         channel.Id.Returns(channelId);
         channel.GuildId.Returns(guildId);
 
-        var exception = new Exception();
+        var exception = unexpectedCancellation ? new TaskCanceledException() : new Exception();
         reply.DeleteAsync(Any<RequestOptions>()).Throws(exception);
 
         var sourceMessage = IUserMessage.Mock();

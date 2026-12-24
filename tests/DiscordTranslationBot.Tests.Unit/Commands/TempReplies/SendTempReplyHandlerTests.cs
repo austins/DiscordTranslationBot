@@ -77,7 +77,27 @@ internal sealed class SendTempReplyHandlerTests
     }
 
     [Test]
-    public async Task Handle_SendTempReply_FailedToSendTempMessage(CancellationToken cancellationToken)
+    public async Task Handle_SendCancelled_PropagatesWithoutLoggingError(CancellationToken cancellationToken)
+    {
+        // Arrange
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var source = IUserMessage.Mock();
+        var channel = IMessageChannel.Mock();
+        source.Channel.Returns(channel.Object);
+        var command = new SendTempReply { Text = "test", SourceMessage = source.Object };
+        channel.SendMessageAsync(AnyArgs()).Throws(new TaskCanceledException());
+        await cts.CancelAsync();
+
+        // Act & Assert
+        await Assert.That(async () => await _sut.Handle(command, cts.Token)).Throws<TaskCanceledException>();
+        await Assert.That(_logger.Entries).IsEmpty();
+        await Assert.That(_scheduler.Invocations).IsEmpty();
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Handle_SendTempReply_FailedToSendTempMessage(bool unexpectedCancellation, CancellationToken cancellationToken)
     {
         // Arrange
         var source = IUserMessage.Mock();
@@ -93,7 +113,7 @@ internal sealed class SendTempReplyHandlerTests
         const ulong sourceMessageId = 100UL;
         source.Id.Returns(sourceMessageId);
 
-        var exception = new Exception();
+        var exception = unexpectedCancellation ? new TaskCanceledException() : new Exception();
         channel.SendMessageAsync(AnyArgs()).Throws(exception);
 
         // Act + Assert

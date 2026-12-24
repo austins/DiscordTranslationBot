@@ -60,6 +60,59 @@ internal sealed class NotificationPublisherTests
     }
 
     [Test]
+    public async Task Publish_OnlyCancellationsDuringShutdown_PropagatesCancellation(CancellationToken cancellationToken)
+    {
+        // Arrange
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        await cts.CancelAsync();
+        var notification = new NotificationFake { Value = 1 };
+
+        var handlers = new NotificationHandlers<NotificationFake>(
+            [
+                new NotificationHandlerFake<NotificationFake>(new TaskCanceledException()),
+                new NotificationHandlerFake<NotificationFake>(new AggregateException(new OperationCanceledException())),
+            ],
+            false);
+
+        // Act & Assert
+        var exception = await Assert.That(async () => await _sut.Publish(handlers, notification, cts.Token))
+            .Throws<OperationCanceledException>();
+
+        await Assert.That(exception!.CancellationToken).IsEqualTo(cts.Token);
+        await Assert.That(exception.InnerException).IsTypeOf<AggregateException>();
+        await Assert.That(_logger.Entries).IsEmpty();
+    }
+
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task Publish_MixedFailureOrUnrequestedCancellation_PreservesAggregate(
+        bool stopping,
+        CancellationToken cancellationToken)
+    {
+        // Arrange
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        if (stopping)
+        {
+            await cts.CancelAsync();
+        }
+
+        var notification = new NotificationFake { Value = 1 };
+        var first = new TaskCanceledException();
+        Exception second = stopping ? new InvalidOperationException() : new OperationCanceledException();
+
+        var handlers = new NotificationHandlers<NotificationFake>(
+            [new NotificationHandlerFake<NotificationFake>(first), new NotificationHandlerFake<NotificationFake>(second)],
+            false);
+
+        // Act & Assert
+        var exception = await Assert.That(async () => await _sut.Publish(handlers, notification, cts.Token))
+            .Throws<AggregateException>();
+
+        await Assert.That(exception!.Flatten().InnerExceptions).IsEquivalentTo(new[] { first, second });
+    }
+
+    [Test]
     public async Task Publish_InvalidNotification_Throws(CancellationToken cancellationToken)
     {
         // Arrange
@@ -80,12 +133,12 @@ internal sealed class NotificationPublisherTests
         public int? Value { get; init; }
     }
 
-    private sealed class NotificationHandlerFake<T> : INotificationHandler<T>
+    private sealed class NotificationHandlerFake<T>(Exception? error = null) : INotificationHandler<T>
         where T : INotification
     {
         public ValueTask Handle(T notification, CancellationToken cancellationToken)
         {
-            return ValueTask.CompletedTask;
+            return error is null ? ValueTask.CompletedTask : ValueTask.FromException(error);
         }
     }
 }
