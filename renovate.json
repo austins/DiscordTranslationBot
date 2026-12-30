@@ -21,6 +21,7 @@
                 "docker",
                 "github-digest",
                 "github-tags",
+                "dotnet-version",
                 "nuget"
             ],
             "internalChecksFilter": "strict",
